@@ -11,7 +11,7 @@ Sub Class_Globals
 	Private mTarget As Object
 End Sub
 
-'Target receives Pdf_Progress(done), Pdf_Finished(done) and Pdf_Joined(path).
+'Target receives Pdf_Progress(done), Pdf_Finished(done), Pdf_Joined(path) and Pdf_Thumbnail(id).
 Public Sub Initialize (Target As Object)
 	mTarget = Target
 	native = Me
@@ -22,8 +22,9 @@ Public Sub CanConvert (Format As String) As Boolean
 End Sub
 
 'Every file gives a .pdf with the same name beside it. Names must be plain, such as 0001.docx.
-Public Sub Convert (Paths As List, Format As String, WorkFolder As String)
-	native.RunMethod("convert", Array(Paths, Format, WorkFolder))
+'CacheFolder keeps the converter profiles, which make the next conversions faster.
+Public Sub Convert (Paths As List, Format As String, CacheFolder As String)
+	native.RunMethod("convert", Array(Paths, Format, CacheFolder))
 End Sub
 
 Public Sub Cancel
@@ -32,6 +33,15 @@ End Sub
 
 Public Sub Join (Paths As List, Target As String)
 	native.RunMethod("join", Array(Paths, Target))
+End Sub
+
+'Makes a small picture of the first page, one template at a time. The event gives -Id if it was not possible.
+Public Sub Thumbnail (Id As Int, Path As String, Format As String, Target As String, CacheFolder As String)
+	native.RunMethod("thumbnail", Array(Id, Path, Format, Target, CacheFolder))
+End Sub
+
+Private Sub Pdf_Thumbnail (Id As Int)
+	CallSub2(mTarget, "Pdf_Thumbnail", Id)
 End Sub
 
 Private Sub Pdf_Progress (Done As Int)
@@ -47,6 +57,13 @@ Private Sub Pdf_Joined (Path As String)
 End Sub
 
 #If Java
+//Two LibreOffice processes cannot share a profile
+private static final Object OFFICE = new Object();
+private static final java.util.concurrent.ExecutorService THUMBS = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+	Thread t = new Thread(r);
+	t.setDaemon(true);
+	return t;
+});
 private volatile boolean cancelled;
 private volatile Process running;
 
@@ -169,7 +186,9 @@ private void withLibreOffice(java.util.List<java.io.File> files, String workFold
 			java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findLibreOffice(), profile, "--headless", "--norestore",
 				"--convert-to", "pdf", "--outdir", part.get(0).getParent()));
 			for (java.io.File f : part) c.add(f.getPath());
-			follow(start(c), files, 120 + 10 * part.size());
+			synchronized (OFFICE) {
+				if (!cancelled) follow(start(c), files, 120 + 10 * part.size());
+			}
 		}
 	}
 }
@@ -219,6 +238,90 @@ private void withOffice(java.util.List<java.io.File> files, String format) throw
 	try { o.write(("\ufeff" + s).getBytes("UTF-8")); } finally { o.close(); }
 	follow(start(java.util.Arrays.asList("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script.getPath())),
 		files, 120 + 15 * files.size());
+}
+
+//---- Pictures of the templates
+public void thumbnail(final int id, final String path, final String format, final String target, final String cache) {
+	THUMBS.submit(() -> {
+		boolean ok = false;
+		try {
+			ok = makeThumbnail(new java.io.File(path), format, new java.io.File(target), cache);
+		} catch (Throwable e) {
+			e.printStackTrace();
+		}
+		raise("pdf_thumbnail", ok ? id : -id);
+	});
+}
+
+private static boolean makeThumbnail(java.io.File file, String format, java.io.File target, String cache) throws Exception {
+	java.io.File folder = new java.io.File(cache, "thumb_work");
+	folder.mkdirs();
+	java.io.File copy = new java.io.File(folder, "page." + format.toLowerCase()), png = new java.io.File(folder, "page.png");
+	java.nio.file.Files.copy(file.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+	png.delete();
+	int w = 0, h = 0;
+	java.util.List<String> c;
+	if (format.equals("HTML")) {
+		if (findBrowser().length() == 0) return false;
+		int[] size = pageSize(new String(java.nio.file.Files.readAllBytes(copy.toPath()), "UTF-8"));
+		w = size[0];
+		h = size[1];
+		c = new java.util.ArrayList<String>(java.util.Arrays.asList(findBrowser(), "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions",
+			"--user-data-dir=" + new java.io.File(cache, "browser_profile_thumb").getPath(), "--hide-scrollbars", "--force-device-scale-factor=1",
+			"--window-size=" + Math.max(w, 600) + "," + Math.max(h, 600), "--screenshot=" + png.getPath()));
+		if (!windows()) c.add("--no-sandbox");
+		c.add(copy.toPath().toUri().toString());
+		run(c, png);
+	} else {
+		if (findLibreOffice().length() == 0) return false;
+		c = java.util.Arrays.asList(findLibreOffice(), "-env:UserInstallation=" + new java.io.File(cache, "office_profile").toPath().toUri(),
+			"--headless", "--norestore", "--convert-to", "png", "--outdir", folder.getPath(), copy.getPath());
+		synchronized (OFFICE) { run(c, png); }
+	}
+	if (png.length() == 0) return false;
+	java.awt.image.BufferedImage i = javax.imageio.ImageIO.read(png);
+	if (w > 0) i = i.getSubimage(0, 0, Math.min(w, i.getWidth()), Math.min(h, i.getHeight()));
+	//Halving step by step keeps the small text clean
+	double scale = Math.min(1, 420.0 / Math.max(i.getWidth(), i.getHeight()));
+	int tw = (int) Math.round(i.getWidth() * scale), th = (int) Math.round(i.getHeight() * scale);
+	do {
+		int nw = Math.max(tw, i.getWidth() / 2), nh = Math.max(th, i.getHeight() / 2);
+		java.awt.image.BufferedImage o = new java.awt.image.BufferedImage(nw, nh, java.awt.image.BufferedImage.TYPE_INT_RGB);
+		java.awt.Graphics2D g = o.createGraphics();
+		g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		g.drawImage(i, 0, 0, nw, nh, java.awt.Color.WHITE, null);
+		g.dispose();
+		i = o;
+	} while (i.getWidth() > tw || i.getHeight() > th);
+	return javax.imageio.ImageIO.write(i, "png", target);
+}
+
+private static void run(java.util.List<String> command, java.io.File result) throws Exception {
+	Process p = start(command);
+	if (!p.waitFor(90, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+	for (int i = 0; i < 30 && result.length() == 0; i++) Thread.sleep(100);
+}
+
+//Page size of an HTML template in pixels, from its @page rule. A4 if it has none.
+private static int[] pageSize(String html) {
+	int w = 794, h = 1123;
+	java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?is)@page[^{]*\\{[^}]*?\\bsize\\s*:\\s*([^;}]+)").matcher(html);
+	if (m.find()) {
+		String v = m.group(1).toLowerCase();
+		if (v.contains("a5")) { w = 559; h = 794; }
+		if (v.contains("a3")) { w = 1123; h = 1587; }
+		if (v.contains("letter")) { w = 816; h = 1056; }
+		java.util.regex.Matcher n = java.util.regex.Pattern.compile("([\\d.]+)\\s*(mm|cm|in|px|pt)").matcher(v);
+		double[] d = new double[2];
+		int k = 0;
+		while (k < 2 && n.find()) {
+			String u = n.group(2);
+			d[k++] = Double.parseDouble(n.group(1)) * (u.equals("mm") ? 96 / 25.4 : u.equals("cm") ? 96 / 2.54 : u.equals("in") ? 96 : u.equals("pt") ? 96 / 72.0 : 1);
+		}
+		if (k > 0) { w = (int) Math.round(d[0]); h = (int) Math.round(k == 2 ? d[1] : d[0]); }
+		if (v.contains("landscape") && h > w) { int t = w; w = h; h = t; }
+	}
+	return new int[] { w, h };
 }
 
 //---- Joining several PDF files into one, for printing

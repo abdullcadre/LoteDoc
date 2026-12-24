@@ -40,6 +40,11 @@ Public Sub F2 (Text As String, Value1 As String, Value2 As String) As String
 	Return F(Text, Value1).Replace("{2}", Value2)
 End Sub
 
+Public Sub Batches (Count As Int) As String
+	If Count = 1 Then Return T("1 batch")
+	Return F("{1} batches", Count)
+End Sub
+
 Public Sub Documents (Count As Int) As String
 	If Count = 1 Then Return T("1 document")
 	Return F("{1} documents", Count)

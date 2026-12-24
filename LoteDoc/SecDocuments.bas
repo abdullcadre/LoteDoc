@@ -4,187 +4,121 @@ ModulesStructureVersion=1
 Type=Class
 Version=9.85
 @EndOfDesignText@
-'List of generated documents: open one, print them all or open the folder.
+'List of generated documents: open, print and find them.
 'Used in the last step of a batch and from the history.
 Sub Class_Globals
 	Private kit As UIKit
 	Private page As B4XMainPage
-	Private mEngine As Engine
-	#If B4J
-	Private pdf As PdfTools
-	#End If
-	Private Title As String
+	Private table As DataList
 	Private Location As String
-	Private FilesFolder As String
-	Private Names As List
-	Private Busy As Boolean
-	Private WorkFolder As String
-	Private Prepared As List
-	Private lblTitle As B4XView
-	Private Const MAX_ROWS As Int = 500
+	Private Paths As List
 End Sub
 
 Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage)
 	kit = mKit
 	page = mPage
-	mEngine.Initialize
-	Names.Initialize
-	Prepared.Initialize
-	#If B4J
-	pdf.Initialize(Me)
-	#End If
+	Paths.Initialize
+	table.Initialize(kit, page, Me)
 End Sub
 
-'SavedAt: folder or ZIP file. Folder: where the files can be opened.
-Public Sub SetDocuments (Name As String, SavedAt As String, Folder As String, FileNames As List)
-	Title = Name
+'SavedAt: folder, ZIP file or single PDF. FullPaths: where each document can be opened.
+Public Sub SetDocuments (SavedAt As String, FullPaths As List)
+	If SavedAt <> Location Then table.ResetView
 	Location = SavedAt
-	FilesFolder = Folder
-	Names = FileNames
-End Sub
-
-'Loads a batch of the history. Returns False if the files are not there any more.
-Public Sub LoadBatch (Id As Int, Name As String, SavedAt As String) As Boolean
-	If File.Exists(SavedAt, "") = False Then Return False
-	Dim folder As String = SavedAt
-	Try
-		If SavedAt.ToLowerCase.EndsWith(".zip") Then
-			folder = TemplateLibrary.NewWorkFolder
-			mEngine.Unzip(SavedAt, folder)
-		End If
-	Catch
-		Log(LastException)
-		Return False
-	End Try
-	Dim files As List = Database.ListFiles(Id)
-	If files.Size = 0 Then files = File.ListFiles(folder)
-	SetDocuments(Name, SavedAt, folder, files)
-	Return True
+	Paths = FullPaths
 End Sub
 
 'Section opened from the history.
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim margin As Int = page.ContentMargin
-	Host.AddView(kit.CreateButton(page, "Go_Section", "history", Lang.T("Back"), Theme.IC_BACK, "outline", 104dip, 40dip), margin, 0, 104dip, 40dip)
-	Draw(Host, margin, 52dip, Width - 2 * margin, Height - 72dip)
+	Host.AddView(kit.CreateButton(page, "Go_Section", "history", Lang.T("Back"), Theme.IC_BACK, "outline", 100dip, 38dip), margin, 0, 100dip, 38dip)
+	Draw(Host, margin, 0, Width - 2 * margin, Height - 12dip, 110dip)
 End Sub
 
-Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int)
-	Dim c As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-	Host.AddView(c, Left, Top, Width, Height)
-	Dim buttons As Int = 326dip
-	lblTitle = kit.CreateLabel("", 16, Theme.TextMain, True, "BOTTOM", "LEFT")
-	c.AddView(lblTitle, 18dip, 8dip, Width - buttons - 30dip, 28dip)
-	c.AddView(kit.CreateLabel(Location, 12, Theme.TextMuted, False, "TOP", "LEFT"), 18dip, 38dip, Width - buttons - 30dip, 32dip)
-	ShowTitle(Lang.F2("{1}: {2}", Title, Lang.Documents(Names.Size)))
+Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int, LeftUsed As Int)
+	table.EmptyText = Lang.T("The files are no longer in the folder.")
+	table.Columns.Clear
+	table.Columns.Add(Array As String(Lang.T("Document"), 78))
+	table.Columns.Add(Array As String(Lang.T("Size"), 22))
+	table.Buttons.Clear
+	table.Buttons.Add(Array As String("open", Theme.IC_VIEW, Lang.T("Open")))
+	table.Buttons.Add(Array As String("menu", Theme.IC_MORE, Lang.T("Options")))
+	table.Actions.Clear
+	table.Actions.Add(Array As String("print", Lang.T("Print"), Theme.IC_PRINT))
+	Dim items As List
+	items.Initialize
+	For i = 0 To Paths.Size - 1
+		Dim path As String = Paths.Get(i)
+		Dim name As String = TemplateLibrary.NameOf(path)
+		items.Add(table.CreateItem(path, Array As String(name, SizeText(File.Size(path, ""))), "||", TemplateLibrary.FormatOf(name)))
+	Next
+	table.SetItems(items)
+	Dim used As Int = 0
 	#If B4J
+	used = 318dip
 	Dim openText As String = Lang.T("Open folder")
 	If Location.ToLowerCase.EndsWith(".zip") Then openText = Lang.T("Open ZIP")
-	c.AddView(kit.CreateButton(Me, "Open_Location", "", openText, Theme.IC_FOLDER, "outline", 148dip, 42dip), Width - buttons, 15dip, 148dip, 42dip)
-	c.AddView(kit.CreateButton(Me, "Print_All", "", Lang.T("Print all"), Theme.IC_PRINT, "primary", 156dip, 42dip), Width - 170dip, 15dip, 156dip, 42dip)
+	Host.AddView(kit.Tip(kit.CreateButton(Me, "Open_Location", "", openText, Theme.IC_FOLDER, "outline", 144dip, 38dip), Location), Left + Width - 306dip, Top, 144dip, 38dip)
+	Host.AddView(kit.CreateButton(Me, "Print_All", "", Lang.T("Print all"), Theme.IC_PRINT, "primary", 154dip, 38dip), Left + Width - 154dip, Top, 154dip, 38dip)
 	#End If
-
-	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)
-	Dim visible As Int = Min(MAX_ROWS, Names.Size)
-	For i = 0 To visible - 1
-		Dim name As String = Names.Get(i)
-		Dim row As B4XView = kit.CreateClickable(Me, "Open_Document", name, Theme.Surface, Theme.SurfaceSoft, Theme.CLEAR, 8dip)
-		content.AddView(row, 8dip, i * 48dip, Width - 24dip, 46dip)
-		row.AddView(kit.CreateFormatIcon(TemplateLibrary.FormatOf(name), 28dip), 10dip, 9dip, 28dip, 28dip)
-		row.AddView(kit.CreateLabel(name, 14, Theme.TextMain, False, "CENTER", "LEFT"), 50dip, 0, Width - 190dip, 46dip)
-		row.AddView(kit.CreateIcon(Theme.IC_VIEW, Theme.RowAccent, 18dip), Width - 120dip, 14dip, 18dip, 18dip)
-		row.AddView(kit.CreateLabel(Lang.T("Open"), 13, Theme.Accent, True, "CENTER", "LEFT"), Width - 94dip, 0, 60dip, 46dip)
-	Next
-	Dim total As Int = visible * 48dip
-	If Names.Size > visible Then
-		content.AddView(kit.CreateLabel(Lang.F("and {1} more in the folder.", Names.Size - visible), 13, Theme.TextMuted, False, "CENTER", "LEFT"), 18dip, total, Width - 60dip, 36dip)
-		total = total + 40dip
-	End If
-	c.AddView(kit.CreateScroll(content, Width - 4dip, total + 4dip), 2dip, 76dip, Width - 4dip, Height - 84dip)
+	table.Draw(Host, Left, Top, Width, Height, LeftUsed, used, False)
 End Sub
 
-Private Sub ShowTitle (Text As String)
-	If lblTitle.IsInitialized Then lblTitle.Text = Text
+Private Sub SizeText (Bytes As Long) As String
+	If Bytes < 1048576 Then Return Max(1, Round(Bytes / 1024)) & " KB"
+	Return NumberFormat(Bytes / 1048576, 1, 1) & " MB"
 End Sub
 
-Private Sub Open_Document (Name As Object)
-	Dim fileName As String = Name
-	If File.Exists(FilesFolder, fileName) Then
-		kit.OpenExternal(FilesFolder, fileName)
+Private Sub List_Open (Path As Object)
+	If File.Exists(Path, "") Then
+		kit.OpenExternal(Path, "")
 	Else
 		page.ShowToast(Lang.T("The file is no longer in the folder."))
 	End If
 End Sub
 
-Private Sub Open_Location (Value As Object)
-	kit.OpenExternal(Location, "")
+Private Sub List_Changed (Value As Object)
 End Sub
 
-#If B4J
-'Joins everything in one PDF and opens it, so the user picks the printer and the copies there.
+Private Sub List_Button (Value As Object)
+	Dim v() As String = Value
+	If v(0) = "open" Then
+		List_Open(v(1))
+		Return
+	End If
+	Dim menu As List
+	menu.Initialize
+	menu.Add(kit.MenuItem("List_Open", v(1), Lang.T("Open"), Theme.IC_VIEW))
+	menu.Add(kit.MenuItem("Print_One", v(1), Lang.T("Print"), Theme.IC_PRINT))
+	menu.Add(kit.MenuItem("Open_Location", "", Lang.T("Open folder"), Theme.IC_FOLDER))
+	menu.Add(kit.MenuItem("Copy_Path", v(1), Lang.T("Copy the file path"), Theme.IC_COPY))
+	kit.ShowMenu(Me, menu)
+End Sub
+
+Private Sub List_Action (Action As Object)
+	page.PrintPaths(table.PickedKeys)
+End Sub
+
 Private Sub Print_All (Value As Object)
-	If Busy Then Return
-	Prepared.Clear
-	WorkFolder = TemplateLibrary.NewWorkFolder
-	Dim toConvert As List
-	toConvert.Initialize
-	Dim format As String = ""
-	For i = 0 To Names.Size - 1
-		Dim name As String = Names.Get(i)
-		If File.Exists(FilesFolder, name) Then
-			Dim plain As String = "f" & (100000 + i)
-			Dim extension As String = name.SubString(name.LastIndexOf("."))
-			File.Copy(FilesFolder, name, WorkFolder, plain & extension)
-			Prepared.Add(File.Combine(WorkFolder, plain & ".pdf"))
-			If extension.ToLowerCase <> ".pdf" Then
-				toConvert.Add(File.Combine(WorkFolder, plain & extension))
-				format = TemplateLibrary.FormatOf(name)
-			End If
-		End If
-	Next
-	If Prepared.Size = 0 Then
-		page.ShowToast(Lang.T("The files are no longer in the folder."))
-		Return
-	End If
-	If toConvert.Size > 0 And pdf.CanConvert(format) = False Then
-		page.ShowToast(Lang.T("Printing needs LibreOffice or Microsoft Office on this computer."))
-		Return
-	End If
-	Busy = True
-	page.ShowToast(Lang.T("Preparing to print..."))
-	If toConvert.Size > 0 Then
-		pdf.Convert(toConvert, format, TemplateLibrary.TempFolder)
-	Else
-		Pdf_Finished(0)
-	End If
+	page.PrintPaths(Paths)
 End Sub
 
-Private Sub Pdf_Progress (Done As Int)
-	ShowTitle(Lang.F2("Preparing {1} of {2}", Done, Prepared.Size))
+Private Sub Print_One (Path As Object)
+	Dim one As List
+	one.Initialize
+	one.Add(Path)
+	page.PrintPaths(one)
 End Sub
 
-Private Sub Pdf_Finished (Done As Int)
-	Dim found As List
-	found.Initialize
-	For i = 0 To Prepared.Size - 1
-		If File.Exists(Prepared.Get(i), "") Then found.Add(Prepared.Get(i))
-	Next
-	Prepared = found
-	If Prepared.Size = 0 Then
-		Pdf_Joined("")
-	Else
-		pdf.Join(Prepared, File.Combine(WorkFolder, "print.pdf"))
-	End If
+Private Sub Copy_Path (Path As Object)
+	kit.CopyText(Path)
+	page.ShowToast(Lang.T("Path copied."))
 End Sub
 
-Private Sub Pdf_Joined (Path As String)
-	Busy = False
-	ShowTitle(Lang.F2("{1}: {2}", Title, Lang.Documents(Names.Size)))
-	If Path = "" Then
-		page.ShowToast(Lang.T("The documents could not be prepared. Open the folder and print them from there."))
+Private Sub Open_Location (Value As Object)
+	If Location.ToLowerCase.EndsWith(".pdf") Then
+		kit.OpenExternal(DocumentStore.FolderOf(Location), "")
 	Else
-		kit.OpenExternal(Path, "")
-		page.ShowToast(Lang.F("{1} ready. Press Ctrl+P in the window that opened.", Lang.Documents(Prepared.Size)))
+		kit.OpenExternal(Location, "")
 	End If
 End Sub
-#End If

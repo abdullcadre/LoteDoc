@@ -8,62 +8,170 @@ Version=9.85
 Sub Class_Globals
 	Private kit As UIKit
 	Private page As B4XMainPage
-	Public Const ROW_HEIGHT As Int = 82dip
+	Private table As DataList
 End Sub
 
 Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage)
 	kit = mKit
 	page = mPage
+	table.Initialize(kit, page, Me)
+	table.LinkColumn = 1
 End Sub
 
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim margin As Int = page.ContentMargin
-	Dim usable As Int = Width - 2 * margin
-	Dim items As List = Database.ListBatches(200)
-	If items.Size = 0 Then
-		Host.AddView(kit.CreateLabel(Lang.T("No documents generated yet. Start with New batch."), 14, Theme.TextMuted, False, "TOP", "LEFT"), margin, 4dip, usable, 40dip)
+	table.EmptyText = Lang.T("No documents generated yet. Start with New batch.")
+	table.Columns.Clear
+	table.Columns.Add(Array As String(Lang.T("Batch"), 33))
+	table.Columns.Add(Array As String(Lang.T("Folder"), 34))
+	table.Columns.Add(Array As String(Lang.T("Documents"), 13))
+	table.Columns.Add(Array As String(Lang.T("Date"), 20))
+	table.Buttons.Clear
+	table.Buttons.Add(Array As String("print", Theme.IC_PRINT, Lang.T("Print all")))
+	table.Buttons.Add(Array As String("menu", Theme.IC_MORE, Lang.T("Options")))
+	table.Actions.Clear
+	table.Actions.Add(Array As String("print", Lang.T("Print"), Theme.IC_PRINT))
+	table.Actions.Add(Array As String("hide", Lang.T("Hide"), Theme.IC_HIDE))
+	table.Actions.Add(Array As String("delete", Lang.T("Delete"), Theme.IC_TRASH))
+	table.Filters.Clear
+	table.Filters.Add(Array As String("", Lang.T("All")))
+	table.Filters.Add(Array As String("PPTX", "PowerPoint"))
+	table.Filters.Add(Array As String("DOCX", "Word"))
+	table.Filters.Add(Array As String("HTML", "HTML"))
+	table.Filters.Add(Array As String("hidden", Lang.T("Hidden")))
+
+	Dim items As List
+	items.Initialize
+	Dim batches As List = Database.ListBatches
+	For i = 0 To batches.Size - 1
+		Dim b As Map = batches.Get(i)
+		Dim savedAt As String = b.Get("folder")
+		Dim created As Long = b.Get("created_at")
+		Dim hidden As Int = b.Get("hidden")
+		Dim tags As String = "|" & TemplateLibrary.FormatOf(b.Get("file_name")) & "|"
+		If hidden = 1 Then tags = "|hidden|"
+		Dim folderText As String = Lang.T("Files not found")
+		If DocumentStore.Exists(savedAt) Then folderText = TemplateLibrary.NameOf(savedAt)
+		Dim m As Map = table.CreateItem(b.Get("id"), Array As String(b.Get("name"), folderText, b.Get("total"), DateTime.Date(created) & " " & DateTime.Time(created)), tags, DocumentStore.KindOf(savedAt, b.Get("file_name")))
+		m.Put("link_tip", Lang.F("Open folder: {1}", DocumentStore.FolderOf(savedAt)))
+		items.Add(m)
+	Next
+	table.SetItems(items)
+	table.Draw(Host, margin, 0, Width - 2 * margin, Height - 12dip, 0, 0, True)
+End Sub
+
+Private Sub SavedAtOf (Id As Int) As String
+	Return Database.GetBatch(Id).Get("folder")
+End Sub
+
+Private Sub List_Open (Key As Object)
+	page.OpenDocuments(Key)
+End Sub
+
+Private Sub List_Link (Key As Object)
+	Open_Folder(Key)
+End Sub
+
+Private Sub List_Changed (Value As Object)
+End Sub
+
+Private Sub List_Button (Value As Object)
+	Dim v() As String = Value
+	If v(0) = "print" Then
+		Print_Batch(v(1))
 		Return
 	End If
-	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)
-	For i = 0 To items.Size - 1
-		DrawBatch(content, items.Get(i), margin, 4dip + i * ROW_HEIGHT, usable)
-	Next
-	Host.AddView(kit.CreateScroll(content, Width, items.Size * ROW_HEIGHT + 12dip), 0, 0, Width, Height)
-End Sub
-
-Public Sub DrawBatch (Content As B4XView, m As Map, Left As Int, Top As Int, Width As Int)
-	Dim c As B4XView = kit.CreateClickable(Me, "Open_Batch", m, Theme.Surface, Theme.SurfaceHover, Theme.Line, 14dip)
-	Content.AddView(c, Left, Top, Width, ROW_HEIGHT - 12dip)
-	Dim format As String = TemplateLibrary.FormatOf(m.Get("file_name"))
-	Dim created As Long = m.Get("created_at")
-	Dim savedAt As String = m.Get("folder")
-	If savedAt.ToLowerCase.EndsWith(".zip") Then format = "ZIP"
-	Dim tile As B4XView = kit.CreateCard(Theme.FormatTile(format), Theme.FormatTile(format), 10dip)
-	c.AddView(tile, 11dip, 11dip, 48dip, 48dip)
-	tile.AddView(kit.CreateFormatIcon(format, 32dip), 8dip, 8dip, 32dip, 32dip)
-	c.AddView(kit.CreateLabel(m.Get("name"), 15, Theme.TextMain, True, "BOTTOM", "LEFT"), 74dip, 8dip, Width - 230dip, 26dip)
-	c.AddView(kit.CreateLabel(Lang.F2("{1}, {2}", Lang.Documents(m.Get("total")), DateTime.Date(created) & " " & DateTime.Time(created)), 13, Theme.TextMuted, False, "TOP", "LEFT"), 74dip, 37dip, Width - 230dip, 24dip)
-	If File.Exists(savedAt, "") Then
-		c.AddView(kit.CreateIcon(Theme.IC_VIEW, Theme.RowAccent, 18dip), Width - 128dip, 26dip, 18dip, 18dip)
-		c.AddView(kit.CreateLabel(Lang.T("View"), 14, Theme.Accent, True, "CENTER", "LEFT"), Width - 102dip, 15dip, 44dip, 40dip)
+	Dim id As Int = v(1)
+	Dim hidden As Int = Database.GetBatch(id).Get("hidden")
+	Dim menu As List
+	menu.Initialize
+	menu.Add(kit.MenuItem("List_Open", id, Lang.T("See the documents"), Theme.IC_VIEW))
+	#If B4J
+	menu.Add(kit.MenuItem("Open_Folder", id, Lang.T("Open folder"), Theme.IC_FOLDER))
+	menu.Add(kit.MenuItem("Copy_Path", id, Lang.T("Copy the folder path"), Theme.IC_COPY))
+	menu.Add(kit.MenuItem("Print_Batch", id, Lang.T("Print all"), Theme.IC_PRINT))
+	#End If
+	menu.Add(kit.MenuItem("Same_Template", id, Lang.T("New batch with this template"), Theme.IC_PLUS))
+	If hidden = 1 Then
+		menu.Add(kit.MenuItem("Toggle_Hidden", id, Lang.T("Show again"), Theme.IC_VIEW))
 	Else
-		c.AddView(kit.CreateLabel(Lang.T("Files not found"), 13, Theme.Warning, False, "CENTER", "RIGHT"), Width - 226dip, 15dip, 160dip, 40dip)
+		menu.Add(kit.MenuItem("Toggle_Hidden", id, Lang.T("Hide"), Theme.IC_HIDE))
 	End If
-	'Over the card, not inside it, so a click does not reach both
-	Content.AddView(kit.CreateIconButton(Me, "Ask_Delete", m.Get("id"), Theme.COLOR_TRASH, Theme.ROW_COLOR, Theme.DangerSoft, 40dip, 40dip), Left + Width - 52dip, Top + 15dip, 40dip, 40dip)
+	menu.Add(kit.DangerItem("Ask_Delete", id, Lang.T("Delete")))
+	kit.ShowMenu(Me, menu)
 End Sub
 
-Private Sub Open_Batch (Data As Object)
-	Dim m As Map = Data
-	page.OpenDocuments(m.Get("id"), m.Get("name"), m.Get("folder"))
+Private Sub Open_Folder (Id As Object)
+	Dim savedAt As String = SavedAtOf(Id)
+	If DocumentStore.Exists(savedAt) Then
+		kit.OpenExternal(DocumentStore.FolderOf(savedAt), "")
+	Else
+		page.ShowToast(Lang.T("The files are no longer in the folder."))
+	End If
+End Sub
+
+Private Sub Copy_Path (Id As Object)
+	kit.CopyText(DocumentStore.FolderOf(SavedAtOf(Id)))
+	page.ShowToast(Lang.T("Path copied."))
+End Sub
+
+Private Sub Print_Batch (Id As Object)
+	page.PrintPaths(DocumentStore.PathsOf(Id, SavedAtOf(Id)))
+End Sub
+
+Private Sub Same_Template (Id As Object)
+	Dim templateId As Int = Database.GetBatch(Id).Get("template_id")
+	If Database.GetTemplate(templateId).IsInitialized Then
+		page.UseTemplate(templateId)
+	Else
+		page.ShowToast(Lang.T("That template was deleted. Look in the recycle bin."))
+	End If
+End Sub
+
+Private Sub Toggle_Hidden (Id As Object)
+	Dim hidden As Int = Database.GetBatch(Id).Get("hidden")
+	Database.SetHidden(Id, hidden = 0)
+	page.Redraw
+	If hidden = 0 Then page.ShowToast(Lang.T("Batch hidden. Use the Hidden filter to see it."))
 End Sub
 
 Private Sub Ask_Delete (Id As Object)
-	page.AskConfirm(Lang.T("Remove this batch?"), Lang.T("It leaves the history. The documents stay in the folder."), Lang.T("Remove"), Me, "Delete_Batch", Id)
+	Dim keys As List
+	keys.Initialize
+	keys.Add(Id)
+	AskDelete(keys)
 End Sub
 
-Private Sub Delete_Batch (Id As Object)
-	Database.DeleteBatch(Id)
+Private Sub AskDelete (Keys As List)
+	page.AskConfirm(Lang.F("Delete {1}?", Lang.Batches(Keys.Size)), Lang.T("Moved to the recycle bin. The documents stay in the folder."), Lang.T("Delete"), Me, "Delete_Batches", Keys)
+End Sub
+
+Private Sub Delete_Batches (Keys As Object)
+	Dim ids As List = Keys
+	For i = 0 To ids.Size - 1
+		Database.DeleteBatch(ids.Get(i))
+	Next
+	table.ClearPicked
 	page.Redraw
-	page.ShowToast(Lang.T("Batch moved to the recycle bin."))
+End Sub
+
+Private Sub List_Action (Action As Object)
+	Dim keys As List = table.PickedKeys
+	Select Action
+		Case "delete"
+			AskDelete(keys)
+		Case "hide"
+			For i = 0 To keys.Size - 1
+				Database.SetHidden(keys.Get(i), True)
+			Next
+			table.ClearPicked
+			page.Redraw
+		Case "print"
+			Dim paths As List
+			paths.Initialize
+			For i = 0 To keys.Size - 1
+				paths.AddAll(DocumentStore.PathsOf(keys.Get(i), SavedAtOf(keys.Get(i))))
+			Next
+			page.PrintPaths(paths)
+	End Select
 End Sub

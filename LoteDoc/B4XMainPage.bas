@@ -30,6 +30,13 @@ Sub Class_Globals
 	Private SectionSettings As SecSettings
 	Private SectionAbout As SecAbout
 	Private SectionDocuments As SecDocuments
+	Private SectionTrash As SecTrash
+	Private Printer As PrintJob
+	Private ThumbPlaces As Map
+	Private ThumbAsked As Map
+	#If B4J
+	Private pdf As PdfTools
+	#End If
 	Private mEngine As Engine
 	Private mBatch As Batch
 	Private pnlContent As B4XView
@@ -73,10 +80,17 @@ Private Sub B4XPage_Created (Root1 As B4XView)
 	mBatch.Initialize
 	cards.Initialize(kit, Me)
 	SectionHistory.Initialize(kit, Me)
-	SectionHome.Initialize(kit, Me, cards, SectionHistory)
+	SectionHome.Initialize(kit, Me, cards)
+	SectionTrash.Initialize(kit, Me)
+	Printer.Initialize(kit, Me)
+	ThumbPlaces.Initialize
+	ThumbAsked.Initialize
+	#If B4J
+	pdf.Initialize(Me)
+	#End If
 	SectionDocuments.Initialize(kit, Me)
-	SectionBatch.Initialize(kit, Me, mBatch, SectionDocuments)
 	SectionTemplates.Initialize(kit, Me, cards)
+	SectionBatch.Initialize(kit, Me, mBatch, SectionDocuments, SectionTemplates, cards)
 	SectionEditor.Initialize(kit, Me, cards)
 	SectionSettings.Initialize(kit, Me)
 	SectionAbout.Initialize(kit, Me)
@@ -96,6 +110,7 @@ End Sub
 Private Sub CreateFrame
 	Root.RemoveAllViews
 	Root.Color = Theme.Background
+	kit.SetRoot(Root)
 	pnlContent = kit.CreatePanel(Theme.CLEAR)
 	Root.AddView(pnlContent, 0, 0, 100dip, 100dip)
 
@@ -132,9 +147,9 @@ Private Sub CreateTitle
 	#If B4J
 	pnlWindowButtons = kit.CreatePanel(Theme.CLEAR)
 	Root.AddView(pnlWindowButtons, 0, 0, 132dip, 36dip)
-	pnlWindowButtons.AddView(kit.CreateIconButton(Me, "Window_Button", "minimize", Theme.IC_MINIMIZE, Theme.RowText, Theme.SurfaceHover, 40dip, 36dip), 0, 0, 40dip, 36dip)
-	pnlWindowButtons.AddView(kit.CreateIconButton(Me, "Window_Button", "maximize", Theme.IC_SQUARE, Theme.RowText, Theme.SurfaceHover, 40dip, 36dip), 44dip, 0, 40dip, 36dip)
-	pnlWindowButtons.AddView(kit.CreateIconButton(Me, "Window_Button", "close", Theme.IC_CLOSE, Theme.RowText, Theme.AccentSoftHover, 40dip, 36dip), 88dip, 0, 40dip, 36dip)
+	pnlWindowButtons.AddView(kit.Tip(kit.CreateIconButton(Me, "Window_Button", "minimize", Theme.IC_MINIMIZE, Theme.RowText, Theme.SurfaceHover, 40dip, 36dip), Lang.T("Minimize")), 0, 0, 40dip, 36dip)
+	pnlWindowButtons.AddView(kit.Tip(kit.CreateIconButton(Me, "Window_Button", "maximize", Theme.IC_SQUARE, Theme.RowText, Theme.SurfaceHover, 40dip, 36dip), Lang.T("Maximize")), 44dip, 0, 40dip, 36dip)
+	pnlWindowButtons.AddView(kit.Tip(kit.CreateIconButton(Me, "Window_Button", "close", Theme.IC_CLOSE, Theme.RowText, Theme.AccentSoftHover, 40dip, 36dip), Lang.T("Close")), 88dip, 0, 40dip, 36dip)
 	#End If
 End Sub
 
@@ -199,6 +214,7 @@ Private Sub Arrange (Width As Int, Height As Int)
 	pnlSide.SetLayoutAnimated(0, 0, TITLE_HEIGHT, SIDE_WIDTH, Height - TITLE_HEIGHT)
 	pnlDrop.SetLayoutAnimated(0, 0, 0, Width, Height)
 	CloseDialog
+	kit.CloseMenu
 	pnlContent.SetLayoutAnimated(0, left, TITLE_HEIGHT + CONTENT_TOP, contentWidth, Height - TITLE_HEIGHT - CONTENT_TOP)
 	Dim toastWidth As Int = Min(520dip, contentWidth - 40dip)
 	pnlToast.SetLayoutAnimated(0, left + (contentWidth - toastWidth) / 2, Height - 148dip, toastWidth, 50dip)
@@ -280,6 +296,7 @@ Public Sub OpenDialog (Width As Int, Height As Int) As B4XView
 	pnlDialog = kit.CreateCard(Theme.Surface, Theme.Line, 16dip)
 	Root.AddView(pnlDialog, (Root.Width - Width) / 2, (Root.Height - Height) / 2, Width, Height)
 	pnlToast.BringToFront
+	BlurBehind(True)
 	Return pnlDialog
 End Sub
 
@@ -289,6 +306,16 @@ Public Sub CloseDialog
 	pnlDialogShade.RemoveViewFromParent
 	Dim none As B4XView
 	pnlDialog = none
+	BlurBehind(False)
+End Sub
+
+Private Sub BlurBehind (Active As Boolean)
+	#If B4J
+	Dim views As List
+	views.Initialize
+	views.AddAll(Array(pnlContent, pnlSide, pnlTitle, pnlWindowButtons))
+	Window.Blur(views, Active)
+	#End If
 End Sub
 
 Private Sub Close_Dialog (Value As Object)
@@ -300,8 +327,15 @@ End Sub
 
 'Asks before something that cannot be undone. If the user agrees, calls Action of Target with Value.
 Public Sub AskConfirm (Title As String, Text As String, YesText As String, Target As Object, Action As String, Value As Object)
+	AskConfirmOption(Title, Text, YesText, "", Target, Action, Value)
+End Sub
+
+'With OptionText there is also a tick box, and Action receives (Value, ticked).
+Public Sub AskConfirmOption (Title As String, Text As String, YesText As String, OptionText As String, Target As Object, Action As String, Value As Object)
 	Dim w As Int = DialogWidth(440dip)
-	Dim box As B4XView = OpenDialog(w, 206dip)
+	Dim extra As Int = 0
+	If OptionText <> "" Then extra = 44dip
+	Dim box As B4XView = OpenDialog(w, 206dip + extra)
 	box.AddView(kit.CreateIcon(Theme.IC_WARNING, Theme.RowAccent, 26dip), 24dip, 24dip, 26dip, 26dip)
 	box.AddView(kit.CreateLabel(Title, 17, Theme.TextMain, True, "CENTER", "LEFT"), 62dip, 14dip, w - 84dip, 46dip)
 	box.AddView(kit.CreateLabel(Text, 14, Theme.TextMuted, False, "TOP", "LEFT"), 24dip, 66dip, w - 48dip, 66dip)
@@ -310,21 +344,57 @@ Public Sub AskConfirm (Title As String, Text As String, YesText As String, Targe
 	choice.Put("target", Target)
 	choice.Put("action", Action)
 	choice.Put("value", Value)
-	box.AddView(kit.CreateButton(Me, "Close_Dialog", "", Lang.T("Cancel"), -1, "outline", 110dip, 42dip), w - 298dip, 146dip, 110dip, 42dip)
-	box.AddView(kit.CreateButton(Me, "Confirm_Yes", choice, YesText, -1, "primary", 158dip, 42dip), w - 180dip, 146dip, 158dip, 42dip)
+	If OptionText <> "" Then
+		choice.Put("ticked", False)
+		Dim option As B4XView = kit.CreateClickable(Me, "Toggle_Option", choice, Theme.Surface, Theme.SurfaceSoft, Theme.CLEAR, 8dip)
+		box.AddView(option, 18dip, 132dip, w - 36dip, 40dip)
+		Dim ticked As B4XView = kit.CreateIcon(Theme.IC_CHECKED, Theme.RowAccent, 20dip)
+		option.AddView(ticked, 6dip, 10dip, 20dip, 20dip)
+		ticked.Visible = False
+		Dim empty As B4XView = kit.CreateIcon(Theme.IC_SQUARE, Theme.ROW_GREY, 20dip)
+		option.AddView(empty, 6dip, 10dip, 20dip, 20dip)
+		option.AddView(kit.CreateLabel(OptionText, 14, Theme.TextMain, False, "CENTER", "LEFT"), 36dip, 0, w - 80dip, 40dip)
+		choice.Put("ticked_icon", ticked)
+		choice.Put("empty_icon", empty)
+	End If
+	box.AddView(kit.CreateButton(Me, "Close_Dialog", "", Lang.T("Cancel"), -1, "outline", 110dip, 42dip), w - 312dip, 146dip + extra, 110dip, 42dip)
+	box.AddView(kit.CreateButton(Me, "Confirm_Yes", choice, YesText, -1, "primary", 172dip, 42dip), w - 194dip, 146dip + extra, 172dip, 42dip)
 End Sub
 
 Private Sub Confirm_Yes (Choice As Object)
 	Dim m As Map = Choice
 	CloseDialog
-	CallSub2(m.Get("target"), m.Get("action"), m.Get("value"))
+	If m.ContainsKey("ticked") Then
+		CallSub3(m.Get("target"), m.Get("action"), m.Get("value"), m.Get("ticked"))
+	Else
+		CallSub2(m.Get("target"), m.Get("action"), m.Get("value"))
+	End If
+End Sub
+
+Private Sub Toggle_Option (Choice As Object)
+	Dim m As Map = Choice
+	Dim on As Boolean = m.Get("ticked")
+	m.Put("ticked", Not(on))
+	Dim ticked As B4XView = m.Get("ticked_icon")
+	Dim empty As B4XView = m.Get("empty_icon")
+	ticked.Visible = Not(on)
+	empty.Visible = on
 End Sub
 #End Region
+
+'Message that stays until the next one, for work in progress.
+Public Sub ShowBusy (Text As String)
+	lblToast.Text = Text
+	pnlToast.Visible = True
+	pnlToast.BringToFront
+	ToastNumber = ToastNumber + 1
+End Sub
 
 'Short message at the bottom of the window, which goes away by itself.
 Public Sub ShowToast (Text As String)
 	lblToast.Text = Text
 	pnlToast.Visible = True
+	pnlToast.BringToFront
 	ToastNumber = ToastNumber + 1
 	Dim mine As Int = ToastNumber
 	Dim duration As Int = 3500
@@ -337,6 +407,8 @@ End Sub
 #Region Sections
 Public Sub Redraw
 	UpdateSide
+	kit.CloseMenu
+	ThumbPlaces.Clear
 	pnlContent.RemoveAllViews
 	Dim w As Int = pnlContent.Width
 	Dim h As Int = pnlContent.Height
@@ -355,11 +427,15 @@ Public Sub Redraw
 			SectionSettings.Show(pnlContent, w, h)
 		Case "about"
 			SectionAbout.Show(pnlContent, w, h)
+		Case "trash"
+			SectionTrash.Show(pnlContent, w, h)
 		Case "documents"
 			SectionDocuments.Show(pnlContent, w, h)
 		Case Else
 			pnlContent.AddView(kit.CreateLabel(Lang.T("This part is still being built."), 14, Theme.TextMuted, False, "TOP", "LEFT"), ContentMargin, 4dip, w - 2 * ContentMargin, 60dip)
 	End Select
+	'So no field starts selected
+	pnlContent.RequestFocus
 End Sub
 
 Public Sub IsShowing (Key As String) As Boolean
@@ -367,24 +443,79 @@ Public Sub IsShowing (Key As String) As Boolean
 End Sub
 
 'Documents of a batch in the history.
-Public Sub OpenDocuments (Id As Int, Name As String, SavedAt As String)
-	If SectionDocuments.LoadBatch(Id, Name, SavedAt) Then
+Public Sub OpenDocuments (Id As Int)
+	Dim savedAt As String = Database.GetBatch(Id).Get("folder")
+	Dim paths As List = DocumentStore.PathsOf(Id, savedAt)
+	If paths.Size > 0 Then
+		SectionDocuments.SetDocuments(savedAt, paths)
 		OpenSection("documents")
 	Else
 		ShowToast(Lang.T("The files are no longer in the folder."))
 	End If
 End Sub
 
-'Adds the picture of a template, or its icon when there is none.
+Public Sub PrintPaths (Paths As List)
+	#If B4J
+	Printer.Start(Paths)
+	#End If
+End Sub
+
+'Adds the picture of a template. If it does not exist yet, shows the icon while it is made.
 Public Sub TemplatePicture (Parent As B4XView, Template As Map, Width As Int, Height As Int)
+	Dim gap As Int = Min(14dip, Height / 10)
 	Dim included As Int = Template.Get("included")
+	Dim picture As String = TemplateLibrary.ThumbnailName(Template)
 	If included = 1 And TemplateLibrary.WasEdited(Template) = False Then
 		Dim fileName As String = Template.Get("file_name")
-		kit.AddPicture(Parent, "thumb_" & fileName.SubString2(0, fileName.LastIndexOf(".")) & ".png", 14dip, 14dip, Width - 28dip, Height - 28dip)
+		kit.AddPicture(Parent, "thumb_" & fileName.SubString2(0, fileName.LastIndexOf(".")) & ".png", File.DirAssets, gap, gap, Width - 2 * gap, Height - 2 * gap)
+	Else If File.Exists(TemplateLibrary.CacheFolder, picture) Then
+		kit.AddPicture(Parent, picture, TemplateLibrary.CacheFolder, gap, gap, Width - 2 * gap, Height - 2 * gap)
 	Else
-		Parent.AddView(kit.CreateFormatIcon(Template.Get("format"), 64dip), (Width - 64dip) / 2, (Height - 64dip) / 2, 64dip, 64dip)
+		Dim side As Int = Min(64dip, Height - 2 * gap)
+		Parent.AddView(kit.CreateFormatIcon(Template.Get("format"), side), (Width - side) / 2, (Height - side) / 2, side, side)
+		#If B4J
+		RequestPicture(Parent, Template, Width, Height)
+		#End If
 	End If
 End Sub
+
+#If B4J
+Private Sub RequestPicture (Parent As B4XView, Template As Map, Width As Int, Height As Int)
+	Dim id As Int = Template.Get("id")
+	Dim place As Map
+	place.Initialize
+	place.Put("parent", Parent)
+	place.Put("width", Width)
+	place.Put("height", Height)
+	ThumbPlaces.Put(id, place)
+	Dim picture As String = TemplateLibrary.ThumbnailName(Template)
+	If ThumbAsked.ContainsKey(picture) Then Return
+	ThumbAsked.Put(picture, True)
+	pdf.Thumbnail(id, File.Combine(TemplateLibrary.TemplatesFolder, Template.Get("file_name")), Template.Get("format"), File.Combine(TemplateLibrary.CacheFolder, TemplateLibrary.ThumbnailName(Template)), TemplateLibrary.CacheFolder)
+End Sub
+
+'Puts the picture where the icon was, without redrawing the page.
+Private Sub Pdf_Thumbnail (Id As Int)
+	If ThumbPlaces.ContainsKey(Id) = False Then Return
+	Dim place As Map = ThumbPlaces.Get(Id)
+	ThumbPlaces.Remove(Id)
+	Dim template As Map = Database.GetTemplate(Id)
+	If template.IsInitialized = False Then Return
+	If File.Exists(TemplateLibrary.CacheFolder, TemplateLibrary.ThumbnailName(template)) = False Then Return
+	Dim parent As B4XView = place.Get("parent")
+	parent.RemoveAllViews
+	TemplatePicture(parent, template, place.Get("width"), place.Get("height"))
+End Sub
+
+Private Sub Pdf_Progress (Done As Int)
+End Sub
+
+Private Sub Pdf_Finished (Done As Int)
+End Sub
+
+Private Sub Pdf_Joined (Path As String)
+End Sub
+#End If
 
 Public Sub OpenSection (Key As String)
 	If CurrentSection = "editor" And SectionEditor.HasChanges Then
@@ -402,6 +533,7 @@ End Sub
 
 Public Sub UseTemplate (Id As Int)
 	If SectionBatch.IsGenerating Then Return
+	CloseDialog
 	SectionBatch.Restart
 	mBatch.SetTemplate(Database.GetTemplate(Id))
 	OpenSection("batch")
@@ -422,12 +554,12 @@ Public Sub OpenTemplate (Id As Int)
 	ShowToast(Lang.T("Opening. When you finish, save the file and LoteDoc uses the new version."))
 End Sub
 
-Public Sub TemplateDeleted (Id As Int)
+'Removes a deleted template from the current batch.
+Public Sub ForgetTemplate (Id As Int)
 	If mBatch.HasTemplate Then
 		Dim current As Int = mBatch.Template.Get("id")
 		If current = Id Then mBatch.RemoveTemplate
 	End If
-	Redraw
 End Sub
 #End Region
 
@@ -505,8 +637,12 @@ Private Sub Close_Window (Value As Object)
 End Sub
 #End If
 
-'Kind: any, template, excel or import (only adds the template to the library).
 Private Sub Choose_File (Kind As Object)
+	ChooseFile(Kind)
+End Sub
+
+'Kind: any, template, excel or import (only adds the template to the library).
+Public Sub ChooseFile (Kind As String)
 	#If B4J
 	If SectionBatch.IsGenerating Then Return
 	Dim wanted As String = Kind
@@ -558,6 +694,10 @@ End Sub
 #Region Clicks
 Private Sub Go_Section (Key As Object)
 	OpenSection(Key)
+End Sub
+
+Private Sub Template_Menu (Id As Object)
+	cards.OpenMenu(Id)
 End Sub
 
 Private Sub Use_Template (Id As Object)

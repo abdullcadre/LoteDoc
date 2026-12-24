@@ -6,7 +6,7 @@ Version=9.85
 @EndOfDesignText@
 'Colours, icon positions and fixed data. Change them here and the whole app follows.
 Sub Process_Globals
-	Public Const APP_VERSION As String = "0.5.0"
+	Public Const APP_VERSION As String = "0.6.0"
 
 	'Set by Apply; different in the light and dark themes
 	Public Dark As Boolean
@@ -31,7 +31,7 @@ Sub Process_Globals
 	Public Const PRIMARY As Int = 0xFFDE3A1F
 	Public Const PRIMARY_HOVER As Int = 0xFFC73119
 	Public Const WHITE As Int = 0xFFFFFFFF
-	Public Const SHADE As Int = 0x66000000
+	Public Const SHADE As Int = 0x59101418
 	Public Const CLEAR As Int = 0x00FFFFFF
 	Public Const TOAST As Int = 0xFF2A2D33
 
@@ -79,6 +79,13 @@ Sub Process_Globals
 	Public Const IC_WEB As Int = 42
 	Public Const IC_CODE As Int = 43
 	Public Const IC_NEXT As Int = 18
+	Public Const IC_SEARCH As Int = 45
+	Public Const IC_PARTIAL As Int = 46
+	Public Const IC_FILTER As Int = 47
+	Public Const IC_HIDE As Int = 48
+	Public Const IC_FILES As Int = 49
+	Public Const IC_COPY As Int = 50
+	Public Const IC_REFRESH As Int = 51
 
 	'Row of icons.png: the colour of the icon
 	Public Const ROW_DARK As Int = 0

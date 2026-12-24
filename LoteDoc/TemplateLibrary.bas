@@ -51,11 +51,39 @@ Public Sub TempFolder As String
 	Return File.Combine(Database.DataFolder, "Temp")
 End Sub
 
+'Pictures of the templates and converter profiles. Kept between sessions.
+Public Sub CacheFolder As String
+	File.MakeDir(Database.DataFolder, "Cache")
+	Return File.Combine(Database.DataFolder, "Cache")
+End Sub
+
+'Picture of the current version of a template: changes name when the file changes.
+Public Sub ThumbnailName (Template As Map) As String
+	Dim fileName As String = Template.Get("file_name")
+	Return "template_" & Template.Get("id") & "_" & File.LastModified(TemplatesFolder, fileName) & ".png"
+End Sub
+
 'New empty folder inside TempFolder.
 Public Sub NewWorkFolder As String
 	Dim name As String = "job_" & DateTime.Now
+	Dim n As Int = 1
+	Do While File.Exists(TempFolder, name)
+		name = "job_" & DateTime.Now & "_" & n
+		n = n + 1
+	Loop
 	File.MakeDir(TempFolder, name)
 	Return File.Combine(TempFolder, name)
+End Sub
+
+'Last part of a path.
+Public Sub NameOf (Path As String) As String
+	Dim p As Int = Max(Path.LastIndexOf("/"), Path.LastIndexOf("\"))
+	Return Path.SubString(p + 1)
+End Sub
+
+Public Sub ParentOf (Path As String) As String
+	Dim p As Int = Max(0, Max(Path.LastIndexOf("/"), Path.LastIndexOf("\")))
+	Return Path.SubString2(0, p)
 End Sub
 
 'PowerPoint, Word or HTML.
@@ -105,6 +133,13 @@ End Sub
 Public Sub RestoreOriginal (Template As Map)
 	Dim fileName As String = Template.Get("file_name")
 	File.Copy(File.DirAssets, fileName, TemplatesFolder, fileName)
+End Sub
+
+'Deletes the file of a template for good. Included templates are never deleted.
+Public Sub DeleteFile (Template As Map)
+	Dim included As Int = Template.Get("included")
+	Dim fileName As String = Template.Get("file_name")
+	If included = 0 And File.Exists(TemplatesFolder, fileName) Then File.Delete(TemplatesFolder, fileName)
 End Sub
 
 'Copies the file to the library and returns the id of the new template.

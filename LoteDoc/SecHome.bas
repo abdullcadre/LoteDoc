@@ -4,19 +4,17 @@ ModulesStructureVersion=1
 Type=Class
 Version=9.85
 @EndOfDesignText@
-'Home section: start a batch, recent templates and recent batches.
+'Home section: start a batch, favourite and recent templates.
 Sub Class_Globals
 	Private kit As UIKit
 	Private page As B4XMainPage
 	Private cards As TemplateCards
-	Private history As SecHistory
 End Sub
 
-Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage, mCards As TemplateCards, mHistory As SecHistory)
+Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage, mCards As TemplateCards)
 	kit = mKit
 	page = mPage
 	cards = mCards
-	history = mHistory
 End Sub
 
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
@@ -25,27 +23,18 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)
 	Dim top As Int = 4dip + DrawHero(content, margin, 4dip, usable)
 
-	content.AddView(kit.CreateLabel(Lang.T("Recent templates"), 18, Theme.TextMain, True, "CENTER", "LEFT"), margin, top + 20dip, usable - 120dip, 32dip)
+	content.AddView(kit.CreateLabel(Lang.T("Your templates"), 18, Theme.TextMain, True, "CENTER", "LEFT"), margin, top + 20dip, usable - 120dip, 32dip)
 	content.AddView(kit.CreateButton(page, "Go_Section", "templates", Lang.T("See all"), -1, "soft", 104dip, 34dip), margin + usable - 104dip, top + 19dip, 104dip, 34dip)
 	top = top + 64dip
 	Dim columns As Int = Max(1, Floor((usable + 16dip) / 200dip))
 	Dim cardWidth As Int = (usable - (columns - 1) * 16dip) / columns
-	Dim items As List = Database.ListTemplates("", columns)
-	For i = 0 To items.Size - 1
-		cards.DrawCard(content, items.Get(i), margin + i * (cardWidth + 16dip), top, cardWidth)
+	Dim items As List = Database.ListTemplates
+	For i = 0 To Min(columns, items.Size) - 1
+		cards.DrawCard(content, items.Get(i), margin + i * (cardWidth + 16dip), top, cardWidth, True)
 	Next
 	top = top + cards.CARD_HEIGHT
 
-	Dim batches As List = Database.ListBatches(3)
-	If batches.Size > 0 Then
-		content.AddView(kit.CreateLabel(Lang.T("Recent batches"), 18, Theme.TextMain, True, "CENTER", "LEFT"), margin, top + 20dip, usable, 32dip)
-		top = top + 64dip
-		For i = 0 To batches.Size - 1
-			history.DrawBatch(content, batches.Get(i), margin, top, usable)
-			top = top + history.ROW_HEIGHT
-		Next
-	End If
-	Host.AddView(kit.CreateScroll(content, Width, Max(top + 24dip, Height - 4dip)), 0, 0, Width, Height)
+	Host.AddView(kit.CreateScroll(content, Width, top + 16dip), 0, 0, Width, Height)
 End Sub
 
 'Returns the height used.

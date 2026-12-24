@@ -23,6 +23,11 @@ Public Sub MakeDraggable (Host As B4XView)
 	native.RunMethod("makeDraggable", Array(Host))
 End Sub
 
+'Blurs the views behind a dialog. Views is a list of B4XView.
+Public Sub Blur (Views As List, Active As Boolean)
+	native.RunMethod("blur", Array(Views, Active))
+End Sub
+
 Public Sub Minimize
 	native.RunMethod("minimize", Null)
 End Sub
@@ -116,6 +121,10 @@ public void setup(Object form) {
 		e.consume();
 		ba.raiseEventFromUI(this, "window_drop", sb.toString());
 	});
+}
+
+public void blur(java.util.List<?> views, boolean active) {
+	for (Object v : views) ((javafx.scene.Node) v).setEffect(active ? new javafx.scene.effect.GaussianBlur(9) : null);
 }
 
 //Mouse wheel: three times faster than JavaFX, and smooth.

@@ -1,0 +1,566 @@
+﻿B4A=true
+Group=Default Group
+ModulesStructureVersion=1
+Type=Class
+Version=9.85
+@EndOfDesignText@
+'Table used by every list of the app: search, filters, selection and actions.
+'Target receives:
+'  List_Open(key)              click on a row
+'  List_Button(action, key)    button at the end of a row, as Array(action, key)
+'  List_Link(key)              click on the link column
+'  List_Action(action)         action over the ticked rows (see PickedKeys)
+'  List_Changed("")            the ticked rows changed
+Sub Class_Globals
+	Private kit As UIKit
+	Private page As B4XMainPage
+	Private mTarget As Object
+	Private Items As List
+	Private Shown As List
+	Private Picked As Map
+	Private SearchText As String
+	Private CurrentFilter As String
+	Private Limit As Int = 150
+	Private LastRow As Int = -1
+	Private pnlHead As B4XView
+	Private pnlBody As B4XView
+	Private Marks As List
+
+	'Array As String(title, weight)
+	Public Columns As List
+	'Array As String(value, text). The first one shows everything.
+	Public Filters As List
+	'Array As String(action, icon, tip). The action "menu" also opens with the right button.
+	Public Buttons As List
+	'Array As String(action, text, icon)
+	Public Actions As List
+	Public EmptyText As String
+	'Number of the column that is a link, or -1
+	Public LinkColumn As Int = -1
+	'True: a click on the row ticks it instead of opening it
+	Public ClickPicks As Boolean
+	Public CanPick As Boolean = True
+	'Cards instead of rows, for templates
+	Public AsCards As Boolean
+	Private cards As TemplateCards
+End Sub
+
+Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage, Target As Object)
+	kit = mKit
+	page = mPage
+	mTarget = Target
+	Items.Initialize
+	Shown.Initialize
+	Picked.Initialize
+	Marks.Initialize
+	Columns.Initialize
+	Filters.Initialize
+	Buttons.Initialize
+	Actions.Initialize
+End Sub
+
+Public Sub UseCards (mCards As TemplateCards)
+	cards = mCards
+End Sub
+
+#Region Data
+'Each item is a Map: key, cells (Array As String), tags ("|a|b|"), format (icon, optional),
+'locked (cannot be ticked), tone (colour of the last cell: ok or warn), data (template, for cards), star.
+Public Sub SetItems (NewItems As List)
+	Items = NewItems
+	Dim kept As Map
+	kept.Initialize
+	For i = 0 To Items.Size - 1
+		Dim m As Map = Items.Get(i)
+		If Picked.ContainsKey(m.Get("key")) Then kept.Put(m.Get("key"), True)
+	Next
+	Picked = kept
+End Sub
+
+Public Sub CreateItem (Key As String, Cells() As String, Tags As String, Format As String) As Map
+	Dim m As Map
+	m.Initialize
+	m.Put("key", Key)
+	m.Put("cells", Cells)
+	m.Put("tags", Tags)
+	m.Put("format", Format)
+	m.Put("locked", False)
+	Return m
+End Sub
+
+Public Sub PickedKeys As List
+	Dim result As List
+	result.Initialize
+	For i = 0 To Items.Size - 1
+		Dim m As Map = Items.Get(i)
+		If Picked.ContainsKey(m.Get("key")) Then result.Add(m.Get("key"))
+	Next
+	Return result
+End Sub
+
+Public Sub SetPicked (Keys As List)
+	Picked.Clear
+	For i = 0 To Keys.Size - 1
+		Picked.Put(Keys.Get(i), True)
+	Next
+End Sub
+
+Public Sub ClearPicked
+	Picked.Clear
+	LastRow = -1
+End Sub
+
+'Forgets the search and the filter.
+Public Sub ResetView
+	SearchText = ""
+	CurrentFilter = ""
+	Limit = 150
+	ClearPicked
+End Sub
+
+Private Sub Find
+	Shown.Clear
+	Dim wanted As String = SearchText.ToLowerCase.Trim
+	For i = 0 To Items.Size - 1
+		Dim m As Map = Items.Get(i)
+		Dim tags As String = m.Get("tags")
+		Dim ok As Boolean = tags.Contains("|" & CurrentFilter & "|")
+		'Hidden things only appear when that filter is chosen
+		If CurrentFilter = "" Then ok = Not(tags.Contains("|hidden|"))
+		If ok And wanted <> "" Then
+			Dim all As String = ""
+			Dim cells() As String = m.Get("cells")
+			For c = 0 To cells.Length - 1
+				all = all & cells(c) & " "
+			Next
+			ok = all.ToLowerCase.Contains(wanted)
+		End If
+		If ok Then Shown.Add(m)
+	Next
+End Sub
+#End Region
+
+#Region Drawing
+'LeftUsed and RightUsed: space in the first line that the caller fills in.
+'Pills: filters always visible, in the second line if they do not fit; otherwise a drop-down button.
+Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int, LeftUsed As Int, RightUsed As Int, Pills As Boolean)
+	Find
+	Dim barHeight As Int = 48dip
+	Dim free As Int = Width - LeftUsed - RightUsed
+	Dim x As Int = Left + LeftUsed
+	Dim pillWidth As Int = 98dip
+	Dim pillsWidth As Int = Filters.Size * (pillWidth + 8dip)
+	Dim filterWidth As Int = 0
+	If Filters.Size > 0 And Pills = False Then filterWidth = 158dip
+	If Pills And free - pillsWidth >= 200dip Then filterWidth = pillsWidth
+	Dim searchWidth As Int = Min(300dip, free - filterWidth - 8dip)
+	DrawSearch(Host, x, Top, searchWidth)
+	If Pills = False Then
+		If Filters.Size > 0 Then
+			Dim text As String = Lang.T("Filter")
+			For i = 0 To Filters.Size - 1
+				Dim f() As String = Filters.Get(i)
+				If f(0) = CurrentFilter And i > 0 Then text = f(1)
+			Next
+			Host.AddView(kit.CreateDropDown(Me, "Open_Filter", "", text, Theme.IC_FILTER, 150dip, 38dip), x + searchWidth + 8dip, Top, 150dip, 38dip)
+		End If
+	Else If filterWidth > 0 Then
+		kit.AddPills(Host, Me, "Choose_Filter", Filters, CurrentFilter, x + searchWidth + 12dip, Top + 1dip, pillWidth)
+	Else
+		kit.AddPills(Host, Me, "Choose_Filter", Filters, CurrentFilter, Left, Top + 46dip, Min(pillWidth, Width / Filters.Size - 8dip))
+		barHeight = 92dip
+	End If
+
+	Dim c As B4XView
+	If AsCards Then
+		c = kit.CreatePanel(Theme.CLEAR)
+	Else
+		c = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
+	End If
+	Host.AddView(c, Left, Top + barHeight, Width, Height - barHeight)
+	pnlHead = kit.CreatePanel(Theme.CLEAR)
+	Dim headHeight As Int = 46dip
+	If AsCards And CanPick = False Then headHeight = 0
+	c.AddView(pnlHead, 1dip, 2dip, Width - 2dip, headHeight)
+	pnlBody = kit.CreatePanel(Theme.CLEAR)
+	c.AddView(pnlBody, 1dip, headHeight + 2dip, Width - 2dip, Height - barHeight - headHeight - 4dip)
+	DrawBody
+	DrawHead
+End Sub
+
+Private Sub DrawSearch (Host As B4XView, Left As Int, Top As Int, Width As Int)
+	Dim x As B4XView = kit.CreateField(Me, "Search_Changed", "", SearchText, False)
+	#If B4J
+	Dim jo As JavaObject = x
+	jo.RunMethod("setPadding", Array(kit.Insets(0, 10, 0, 36)))
+	#End If
+	x.EditTextHint = Lang.T("Search")
+	Host.AddView(x, Left, Top, Width, 38dip)
+	Host.AddView(kit.CreateIcon(Theme.IC_SEARCH, Theme.ROW_GREY, 16dip), Left + 12dip, Top + 11dip, 16dip, 16dip)
+End Sub
+
+Private Sub Search_Changed (Value As Object, Text As String)
+	If Text = SearchText Then Return
+	SearchText = Text
+	Limit = 150
+	LastRow = -1
+	Refresh
+End Sub
+
+Private Sub Open_Filter (Value As Object)
+	Dim menu As List
+	menu.Initialize
+	For i = 0 To Filters.Size - 1
+		Dim f() As String = Filters.Get(i)
+		Dim icon As Int = Theme.IC_FILTER
+		If f(0) = CurrentFilter Then icon = Theme.IC_SAVE
+		menu.Add(kit.MenuItem("Choose_Filter", f(0), f(1), icon))
+	Next
+	kit.ShowMenu(Me, menu)
+End Sub
+
+Private Sub Choose_Filter (Value As Object)
+	CurrentFilter = Value
+	Limit = 150
+	LastRow = -1
+	page.Redraw
+End Sub
+
+'Only the table, so the search field keeps the cursor.
+Private Sub Refresh
+	Find
+	DrawBody
+	DrawHead
+End Sub
+
+Private Sub DrawBody
+	pnlBody.RemoveAllViews
+	Marks.Clear
+	Dim width As Int = pnlBody.Width
+	Dim height As Int = pnlBody.Height
+	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)
+	Dim total As Int
+	Dim count As Int = Min(Limit, Shown.Size)
+	If Shown.Size = 0 Then
+		Dim text As String = EmptyText
+		If Items.Size > 0 Then text = Lang.T("Nothing found. Change the search or the filter.")
+		content.AddView(kit.CreateLabel(text, 14, Theme.TextMuted, False, "CENTER", "CENTER"), 20dip, 10dip, width - 40dip, 80dip)
+		total = 90dip
+	Else If AsCards Then
+		Dim perRow As Int = Max(1, Floor((width + 4dip) / 206dip))
+		Dim cardWidth As Int = (width - 12dip - (perRow - 1) * 14dip) / perRow
+		For i = 0 To count - 1
+			Dim m As Map = Shown.Get(i)
+			Dim x As Int = (i Mod perRow) * (cardWidth + 14dip)
+			Dim y As Int = Floor(i / perRow) * (cards.CARD_HEIGHT + 14dip)
+			cards.DrawCard(content, m.Get("data"), x, y, cardWidth, CanPick)
+			If CanPick Then
+				Dim back As B4XView = kit.CreateCard(Theme.Surface, Theme.Surface, 8dip)
+				content.AddView(back, x + 14dip, y + 14dip, 30dip, 30dip)
+				DrawMark(content, i, m, x + 14dip, y + 14dip, 30dip)
+			End If
+		Next
+		total = Ceil(count / perRow) * (cards.CARD_HEIGHT + 14dip)
+	Else
+		For i = 0 To count - 1
+			DrawRow(content, i, Shown.Get(i), i * 52dip, width)
+		Next
+		total = count * 52dip
+	End If
+	If Shown.Size > count Then
+		content.AddView(kit.CreateButton(Me, "Show_More", "", Lang.F("Show more ({1})", Shown.Size - count), -1, "soft", 170dip, 38dip), (width - 170dip) / 2, total + 8dip, 170dip, 38dip)
+		total = total + 56dip
+	End If
+	pnlBody.AddView(kit.CreateScroll(content, width, total), 0, 0, width, height)
+End Sub
+
+Private Sub Show_More (Value As Object)
+	Limit = Limit + 300
+	Refresh
+End Sub
+
+'The parts of a row are side by side over it, not inside it, so a click does not reach two of them.
+Private Sub DrawRow (Content As B4XView, Index As Int, Item As Map, Top As Int, Width As Int)
+	Dim key As String = Item.Get("key")
+	Dim row As B4XView = kit.CreateClickable(Me, "Click_Row", Index, Theme.Surface, Theme.SurfaceSoft, Theme.CLEAR, 8dip)
+	Content.AddView(row, 6dip, Top + 2dip, Width - 22dip, 48dip)
+	kit.SetRightClick(row, "Right_Click")
+	If Index > 0 Then Content.AddView(kit.CreatePanel(Theme.Line), 16dip, Top, Width - 42dip, 1dip)
+	If CanPick Then DrawMark(Content, Index, Item, 12dip, Top + 10dip, 32dip)
+
+	Dim places() As Int = ColumnPlaces(Width)
+	Dim cells() As String = Item.Get("cells")
+	Dim format As String = Item.Get("format")
+	For c = 0 To Columns.Size - 1
+		Dim x As Int = places(c * 2)
+		Dim w As Int = places(c * 2 + 1)
+		Dim color As Int = Theme.TextMuted
+		If c = 0 Then
+			color = Theme.TextMain
+			If format <> "" Then
+				Content.AddView(kit.CreateFormatIcon(format, 28dip), x, Top + 12dip, 28dip, 28dip)
+				x = x + 38dip
+				w = w - 38dip
+			End If
+		End If
+		If c = Columns.Size - 1 Then
+			Select Item.GetDefault("tone", "")
+				Case "ok"
+					color = Theme.Success
+				Case "warn"
+					color = Theme.Warning
+			End Select
+		End If
+		If c = LinkColumn And cells(c) <> "" Then
+			Dim link As B4XView = kit.CreateClickable(Me, "Click_Link", key, Theme.CLEAR, Theme.AccentSoft, Theme.CLEAR, 6dip)
+			Content.AddView(link, x - 6dip, Top + 10dip, w, 32dip)
+			link.AddView(kit.CreateIcon(Theme.IC_FOLDER, Theme.RowAccent, 16dip), 6dip, 8dip, 16dip, 16dip)
+			link.AddView(OneLine(cells(c), Theme.Accent, False), 28dip, 0, w - 32dip, 32dip)
+			kit.Tip(link, Item.GetDefault("link_tip", cells(c)))
+		Else
+			'Added to the row, so a click on the text is a click on the row
+			row.AddView(OneLine(cells(c), color, c = 0), x - 6dip, 0, w - 8dip, 48dip)
+		End If
+	Next
+
+	For b = 0 To Buttons.Size - 1
+		Dim spec() As String = Buttons.Get(b)
+		Dim icon As Int = spec(1)
+		Dim iconRow As Int = Theme.RowText
+		If spec(0) = "delete" Or spec(0) = "purge" Then
+			icon = Theme.COLOR_TRASH
+			iconRow = Theme.ROW_COLOR
+		End If
+		Dim starred As Boolean = Item.GetDefault("star", False)
+		If spec(0) = "star" And starred Then
+			icon = Theme.COLOR_STAR
+			iconRow = Theme.ROW_COLOR
+		End If
+		Dim p As B4XView = kit.CreateIconButton(Me, "Click_Button", Array As String(spec(0), key), icon, iconRow, Theme.SurfaceHover, 34dip, 34dip)
+		Content.AddView(kit.Tip(p, spec(2)), Width - 22dip - (Buttons.Size - b) * 38dip, Top + 9dip, 34dip, 34dip)
+	Next
+End Sub
+
+'Text that ends in "..." when it does not fit, with the whole text in the tip.
+Private Sub OneLine (Text As String, Color As Int, Strong As Boolean) As B4XView
+	Dim x As B4XView = kit.CreateLabel(Text, 14, Color, Strong, "CENTER", "LEFT")
+	#If B4J
+	Dim jo As JavaObject = x
+	jo.RunMethod("setWrapText", Array(False))
+	If Text.Length > 26 Then kit.Tip(x, Text)
+	#End If
+	Return x
+End Sub
+
+'Left and width of each column.
+Private Sub ColumnPlaces (Width As Int) As Int()
+	Dim result(Columns.Size * 2) As Int
+	Dim x As Int = 18dip
+	If CanPick Then x = 54dip
+	Dim free As Int = Width - x - 26dip - Buttons.Size * 38dip
+	For c = 0 To Columns.Size - 1
+		Dim column() As String = Columns.Get(c)
+		Dim weight As Double = column(1)
+		result(c * 2) = x
+		result(c * 2 + 1) = free * weight / 100
+		x = x + free * weight / 100
+	Next
+	Return result
+End Sub
+
+Private Sub DrawMark (Content As B4XView, Index As Int, Item As Map, Left As Int, Top As Int, Side As Int)
+	Dim gap As Int = (Side - 20dip) / 2
+	Dim locked As Boolean = Item.Get("locked")
+	If locked Then
+		Dim w As B4XView = kit.CreateClickable(Me, "Ignore_Row", Index, Theme.CLEAR, Theme.CLEAR, Theme.CLEAR, 8dip)
+		Content.AddView(w, Left, Top, Side, Side)
+		w.AddView(kit.CreateIcon(Theme.IC_WARNING, Theme.ROW_GREY, 20dip), gap, gap, 20dip, 20dip)
+		kit.Tip(w, Item.GetDefault("lock_tip", ""))
+		Return
+	End If
+	Dim p As B4XView = kit.CreateClickable(Me, "Click_Mark", Index, Theme.CLEAR, Theme.SurfaceHover, Theme.CLEAR, 8dip)
+	Content.AddView(p, Left, Top, Side, Side)
+	Dim ticked As B4XView = kit.CreateIcon(Theme.IC_CHECKED, Theme.RowAccent, 20dip)
+	Dim empty As B4XView = kit.CreateIcon(Theme.IC_SQUARE, Theme.ROW_GREY, 20dip)
+	p.AddView(ticked, gap, gap, 20dip, 20dip)
+	p.AddView(empty, gap, gap, 20dip, 20dip)
+	Dim on As Boolean = Picked.ContainsKey(Item.Get("key"))
+	ticked.Visible = on
+	empty.Visible = Not(on)
+	Dim m As Map
+	m.Initialize
+	m.Put("key", Item.Get("key"))
+	m.Put("ticked", ticked)
+	m.Put("empty", empty)
+	Marks.Add(m)
+End Sub
+
+'Column titles; or, with something ticked, what can be done with it.
+Private Sub DrawHead
+	pnlHead.RemoveAllViews
+	Dim width As Int = pnlHead.Width
+	Dim available As Int = CountAvailable
+	Dim n As Int = CountPicked
+	If CanPick And available > 0 Then
+		Dim icon As Int = Theme.IC_SQUARE
+		Dim row As Int = Theme.ROW_GREY
+		Dim text As String = Lang.T("Tick all")
+		If n > 0 Then
+			icon = Theme.IC_PARTIAL
+			row = Theme.RowAccent
+		End If
+		If n = available Then
+			icon = Theme.IC_CHECKED
+			text = Lang.T("Untick all")
+		End If
+		Dim box As B4XView = kit.CreateIconButton(Me, "Toggle_All", "", icon, row, Theme.SurfaceHover, 32dip, 32dip)
+		pnlHead.AddView(kit.Tip(box, text), 12dip, 7dip, 32dip, 32dip)
+	End If
+	If n = 0 Then
+		If AsCards = False Then
+			Dim places() As Int = ColumnPlaces(width)
+			For c = 0 To Columns.Size - 1
+				Dim column() As String = Columns.Get(c)
+				pnlHead.AddView(kit.CreateLabel(column(0), 13, Theme.TextMuted, True, "CENTER", "LEFT"), places(c * 2), 0, places(c * 2 + 1) - 8dip, 46dip)
+			Next
+		Else If CanPick And available > 0 Then
+			pnlHead.AddView(kit.CreateLabel(Lang.T("Tick all"), 13, Theme.TextMuted, True, "CENTER", "LEFT"), 50dip, 0, 200dip, 46dip)
+		End If
+		Return
+	End If
+
+	pnlHead.AddView(kit.CreateLabel(Lang.F2("{1} of {2} ticked", n, available), 13, Theme.TextMain, True, "CENTER", "LEFT"), 52dip, 0, 150dip, 46dip)
+	Dim right As Int = width - 10dip
+	For a = Actions.Size - 1 To 0 Step -1
+		Dim item() As String = Actions.Get(a)
+		Dim w As Int = 62dip + item(1).Length * 7.4dip
+		right = right - w
+		pnlHead.AddView(kit.CreateButton(Me, "Run_Action", item(0), item(1), item(2), "soft", w, 34dip), right, 6dip, w, 34dip)
+		right = right - 8dip
+	Next
+	'As in Windows: inverting only makes sense with part of the list ticked
+	If n < available Then
+		right = right - 104dip
+		pnlHead.AddView(kit.CreateButton(Me, "Invert_All", "", Lang.T("Invert"), Theme.IC_INVERT, "outline", 104dip, 34dip), right, 6dip, 104dip, 34dip)
+	End If
+End Sub
+
+Private Sub CountAvailable As Int
+	Dim n As Int = 0
+	For i = 0 To Shown.Size - 1
+		Dim m As Map = Shown.Get(i)
+		Dim locked As Boolean = m.Get("locked")
+		If locked = False Then n = n + 1
+	Next
+	Return n
+End Sub
+
+'Only what the search and the filter show.
+Private Sub CountPicked As Int
+	Dim n As Int = 0
+	For i = 0 To Shown.Size - 1
+		Dim m As Map = Shown.Get(i)
+		If Picked.ContainsKey(m.Get("key")) Then n = n + 1
+	Next
+	Return n
+End Sub
+#End Region
+
+#Region Clicks
+Private Sub Click_Row (Index As Object)
+	Dim i As Int = Index
+	Dim m As Map = Shown.Get(i)
+	If CanPick And (ClickPicks Or kit.ShiftDown) Then
+		PickRow(i)
+	Else
+		CallSub2(mTarget, "List_Open", m.Get("key"))
+	End If
+End Sub
+
+Private Sub Click_Mark (Index As Object)
+	PickRow(Index)
+End Sub
+
+Private Sub Ignore_Row (Index As Object)
+End Sub
+
+'With Shift, does the same from the last row clicked to this one, as in Windows.
+Private Sub PickRow (Index As Int)
+	Dim m As Map = Shown.Get(Index)
+	Dim locked As Boolean = m.Get("locked")
+	If locked Then Return
+	Dim on As Boolean = Not(Picked.ContainsKey(m.Get("key")))
+	Dim first As Int = Index
+	Dim last As Int = Index
+	If kit.ShiftDown And LastRow >= 0 And LastRow < Shown.Size Then
+		on = True
+		first = Min(Index, LastRow)
+		last = Max(Index, LastRow)
+	End If
+	For i = first To last
+		SetRow(Shown.Get(i), on)
+	Next
+	LastRow = Index
+	AfterPicking
+End Sub
+
+Private Sub SetRow (Item As Map, Yes As Boolean)
+	Dim locked As Boolean = Item.Get("locked")
+	If locked Then Return
+	If Yes Then
+		Picked.Put(Item.Get("key"), True)
+	Else
+		Picked.Remove(Item.Get("key"))
+	End If
+End Sub
+
+Private Sub AfterPicking
+	For i = 0 To Marks.Size - 1
+		Dim m As Map = Marks.Get(i)
+		Dim on As Boolean = Picked.ContainsKey(m.Get("key"))
+		Dim ticked As B4XView = m.Get("ticked")
+		Dim empty As B4XView = m.Get("empty")
+		ticked.Visible = on
+		empty.Visible = Not(on)
+	Next
+	DrawHead
+	CallSub2(mTarget, "List_Changed", "")
+End Sub
+
+Private Sub Toggle_All (Value As Object)
+	Dim on As Boolean = (CountPicked < CountAvailable)
+	For i = 0 To Shown.Size - 1
+		SetRow(Shown.Get(i), on)
+	Next
+	AfterPicking
+End Sub
+
+Private Sub Invert_All (Value As Object)
+	For i = 0 To Shown.Size - 1
+		Dim m As Map = Shown.Get(i)
+		SetRow(m, Not(Picked.ContainsKey(m.Get("key"))))
+	Next
+	AfterPicking
+End Sub
+
+Private Sub Click_Link (Key As Object)
+	CallSub2(mTarget, "List_Link", Key)
+End Sub
+
+Private Sub Click_Button (Value As Object)
+	CallSub2(mTarget, "List_Button", Value)
+End Sub
+
+Private Sub Right_Click (Index As Object)
+	Dim i As Int = Index
+	Dim m As Map = Shown.Get(i)
+	For b = 0 To Buttons.Size - 1
+		Dim spec() As String = Buttons.Get(b)
+		If spec(0) = "menu" Then CallSub2(mTarget, "List_Button", Array As String("menu", m.Get("key")))
+	Next
+End Sub
+
+Private Sub Run_Action (Value As Object)
+	CallSub2(mTarget, "List_Action", Value)
+End Sub
+#End Region

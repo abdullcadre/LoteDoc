@@ -13,8 +13,8 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.5.0.**
-> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, in a folder or a ZIP. All the documents can be printed together. There is no installable version yet.
+> **Project status: in development, version 0.6.0.**
+> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Deleted templates and batches can be recovered. There is no installable version yet.
 
 ![Home screen](docs/images/home.png)
 
@@ -50,15 +50,17 @@ flowchart LR
     B[Participants<br/>XLSX] --> C
     C --> D[Generate<br/>one document each]
     D --> E[List of<br/>documents]
-    D --> F[Save<br/>folder or ZIP]
+    D --> F[Save<br/>files, one PDF or ZIP]
     E --> G[Print<br/>in bulk]
     D --> H[(History<br/>SQLite)]
 ```
 
 1. **Files.** Choose a template and the Excel list. Placeholders such as `{{nome}}` mark where the data goes.
 2. **Data.** Compare what the template expects with the columns in the Excel file, and choose another column where they differ. Correct, add, remove, tick or untick participants.
-3. **Output.** Choose PDF, the template's own format or both, a folder or a ZIP, and how the files are named.
+3. **Output.** Choose PDF, the template's own format or both; separate files, one PDF or a ZIP; and how the files are named.
 4. **Documents.** See everything that was created, open any file or print them all.
+
+You can move freely between the steps that are already filled in.
 
 ## Screens
 
@@ -66,7 +68,7 @@ flowchart LR
 
 The home screen is shown at the top of this page. Text may look slightly different on your computer, because the app uses the system font.
 
-**Template library.** Show templates as cards or as a list and filter them by format. The menu on each one lets you use, edit, open, duplicate or mark it as a favourite.
+**Template library.** Show templates as cards or as a list, search them, and filter by favourites, your own or format. Imported templates get a thumbnail of their first page. The menu on each one lets you use, edit, open, duplicate or delete it.
 
 ![Template library with the menu open](docs/images/template-library.png)
 
@@ -74,7 +76,7 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 ![Template text editor](docs/images/template-editor.png)
 
-**1. Files.**
+**1. Files.** One button for each file. The template comes from the library or from the computer.
 
 ![Step 1, template and list](docs/images/step-1-files.png)
 
@@ -84,7 +86,7 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 ![Step 2, participants](docs/images/step-2-participants.png)
 
-**3. Output.**
+**3. Output.** *One PDF* puts everyone in the same file, one after the other.
 
 ![Step 3, format, destination and file names](docs/images/step-3-output.png)
 
@@ -92,9 +94,13 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 ![Step 4, list of documents](docs/images/step-4-documents.png)
 
-**History.** Open any past batch to see, open or print its documents again.
+**History.** Each batch shows its folder, which opens with a click. The menu, also on right click, prints, hides or deletes it, or starts a new batch with the same template.
 
-![History](docs/images/history.png)
+![History with the menu open](docs/images/history.png)
+
+**Recycle bin.** Restore templates and batches, or delete them for good. The documents in the folder are only deleted if you tick that option.
+
+![Recycle bin](docs/images/recycle-bin.png)
 
 **Settings.** Language, theme and folder.
 
@@ -116,7 +122,8 @@ The last column shows whether a feature already works, or the version it is plan
 |---|---|:---:|
 | Modern window | Own minimise, maximise and close buttons, resizable from the edges | Working |
 | Drag and drop | Drop templates and Excel files on the window | Working |
-| Template library | Import, filter, duplicate, favourites and delete | Working |
+| Template library | Import, thumbnails, favourites, duplicate and delete | Working |
+| Lists | Search, filter, tick with Shift, invert and act on several items | Working |
 | Template editing | Edit texts and insert fields in the app, or open the file in its own program | Working |
 | Language and theme | Portuguese or English, light or dark | Working |
 | PPTX, DOCX and HTML templates | The same placeholders work in all three formats | Working |
@@ -125,15 +132,15 @@ The last column shows whether a feature already works, or the version it is plan
 | Editing the list | Correct, add, remove, tick and untick people | Working |
 | Repeated names | Warns when the same person appears twice | 1.0 |
 | PDF output | One PDF per person, opened in the PDF viewer of the computer | Working |
-| Save options | PDF, editable file or both, in a folder or a ZIP | Working |
+| Save options | PDF, editable file or both; separate files, one PDF or a ZIP | Working |
 | Images | Save as PNG | 1.0 |
 | File naming | Built from any field, for example name, course and number | Working |
-| History | Lists past batches, with their documents | Working |
+| History | Open, print, hide or delete past batches, and open their folder | Working |
 | Drafts | Save unfinished work and continue later | 1.1 |
 | Print all | Joins the documents in one PDF for printing | Working |
 | Confirmation | Asks before deleting or losing work | Working |
 | Delivery list | A printed list of names with space for signatures | 1.1 |
-| Recycle bin | Recover deleted templates and batches | 1.0 |
+| Recycle bin | Recover deleted templates and batches | Working |
 | Registration numbers | Automatic numbering of issued documents, such as `2026-001` | Working |
 | PIN and backups | Protects and preserves local data | 1.2 |
 
@@ -235,15 +242,19 @@ LoteDoc/
 │   ├── SecTemplates.bas      Template library section
 │   ├── SecEditor.bas         Template text editor
 │   ├── SecHistory.bas        History section
+│   ├── SecTrash.bas          Recycle bin section
 │   ├── SecSettings.bas       Settings section
 │   ├── SecAbout.bas          About section
 │   ├── TemplateCards.bas     Template cards and their menu
+│   ├── DataList.bas          List with search, filters, ticks and actions
 │   ├── UIKit.bas             UI kit: text, icons, buttons, fields, menus
 │   ├── Theme.bas             Light and dark colours, icon positions, version
 │   ├── Lang.bas              Interface language
 │   ├── Batch.bas             One batch: matches data to placeholders and generates
 │   ├── Engine.bas            Reads Excel, fills and edits PPTX, DOCX and HTML
 │   ├── PdfTools.bas          Windows only: converts to PDF and joins PDF files
+│   ├── PrintJob.bas          Joins documents in one PDF for printing
+│   ├── DocumentStore.bas     Finds and deletes the documents of a batch
 │   ├── Database.bas          SQLite access and database schema
 │   ├── TemplateLibrary.bas   Template files: included and imported
 │   ├── DesktopWindow.bas     Windows only: custom window, drag and drop
@@ -290,7 +301,8 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] Generation engine, Excel import, history and settings (0.3.0)
 - [x] New look, dark theme, two languages and template editor (0.4.0)
 - [x] Four-step batch, PDF, ZIP, file names and print all (0.5.0)
-- [ ] 1.0: repeated names, PNG images and recycle bin on Windows
+- [x] Search, filters and selection in every list, recycle bin, thumbnails and single PDF (0.6.0)
+- [ ] 1.0: repeated names and PNG images on Windows
 - [ ] 1.1: drafts, delivery list and more printing options
 - [ ] 1.2: PIN and backups
 - [ ] Portable Windows EXE

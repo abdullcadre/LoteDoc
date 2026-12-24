@@ -49,32 +49,36 @@ Library2=b4xpages
 Library3=sql
 Library4=javaobject
 ManifestCode='This code will be applied to the manifest file during compilation.~\n~'You do not need to modify it in most cases.~\n~'See this link for for more information: https://www.b4x.com/forum/showthread.php?p=78136~\n~AddManifestText(~\n~<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="36"/>~\n~<supports-screens android:largeScreens="true" ~\n~    android:normalScreens="true" ~\n~    android:smallScreens="true" ~\n~    android:anyDensity="true"/>)~\n~SetApplicationAttribute(android:icon, "@drawable/icon")~\n~SetApplicationAttribute(android:label, "$LABEL$")~\n~CreateResourceFromFile(Macro, Themes.LightTheme)~\n~'End of default text.~\n~
-Module10=|relative|..\SecHistory
-Module11=|relative|..\SecHome
-Module12=|relative|..\SecSettings
-Module13=|relative|..\SecTemplates
-Module14=|relative|..\TemplateCards
-Module15=|relative|..\TemplateLibrary
-Module16=|relative|..\Theme
-Module17=|relative|..\UIKit
+Module10=|relative|..\SecBatch
+Module11=|relative|..\SecDocuments
+Module12=|relative|..\SecEditor
+Module13=|relative|..\SecHistory
+Module14=|relative|..\SecHome
+Module15=|relative|..\SecSettings
+Module16=|relative|..\SecTemplates
+Module17=|relative|..\SecTrash
+Module18=|relative|..\TemplateCards
+Module19=|relative|..\TemplateLibrary
 Module1=|relative|..\B4XMainPage
+Module20=|relative|..\Theme
+Module21=|relative|..\UIKit
 Module2=|relative|..\Batch
-Module3=|relative|..\Database
-Module4=|relative|..\Engine
-Module5=|relative|..\Lang
-Module6=|relative|..\SecAbout
-Module7=|relative|..\SecBatch
-Module8=|relative|..\SecDocuments
-Module9=|relative|..\SecEditor
+Module3=|relative|..\DataList
+Module4=|relative|..\Database
+Module5=|relative|..\DocumentStore
+Module6=|relative|..\Engine
+Module7=|relative|..\Lang
+Module8=|relative|..\PrintJob
+Module9=|relative|..\SecAbout
 NumberOfFiles=22
 NumberOfLibraries=4
-NumberOfModules=17
+NumberOfModules=21
 Version=10.6
 @EndOfDesignText@
 #Region  Project Attributes 
 	#ApplicationLabel: LoteDoc
-	#VersionCode: 6
-	#VersionName: 0.5.0
+	#VersionCode: 7
+	#VersionName: 0.6.0
 	'SupportedOrientations possible values: unspecified, landscape or portrait.
 	#SupportedOrientations: portrait
 	#EdgeToEdgeOldDevices: True

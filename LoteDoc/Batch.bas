@@ -9,6 +9,7 @@ Sub Class_Globals
 	Private mEngine As Engine
 	Public Template As Map
 	Public ExcelFile As String
+	Public ExcelFolder As String
 	Public Headings As List
 	Public People As List
 	Public Placeholders As List
@@ -19,7 +20,7 @@ Sub Class_Globals
 	Private Results As List
 	Private UsedNames As Map
 	Private WorkFolder As String
-	Private NamedFolder As String
+	Private ResultPaths As List
 	Private CurrentOutput As String
 	Private CurrentNumber As Int
 	Private mFormat As String
@@ -34,12 +35,14 @@ Public Sub Initialize
 	Sources.Initialize
 	Chosen.Initialize
 	Results.Initialize
+	ResultPaths.Initialize
 End Sub
 
 #Region Template and Excel
 Public Sub Clear
 	RemoveTemplate
 	ErrorText = ""
+	ForgetResults
 	ExcelFile = ""
 	Headings.Clear
 	Titles.Clear
@@ -56,6 +59,7 @@ Public Sub TemplateFormat As String
 End Sub
 
 Public Sub SetTemplate (NewTemplate As Map)
+	ForgetResults
 	Template = NewTemplate
 	Sources.Clear
 	ReloadTemplate
@@ -90,6 +94,7 @@ End Sub
 
 Public Sub SetExcel (Folder As String, FileName As String)
 	ErrorText = ""
+	ForgetResults
 	Dim rows As List
 	rows.Initialize
 	Try
@@ -104,6 +109,7 @@ Public Sub SetExcel (Folder As String, FileName As String)
 		Return
 	End If
 	ExcelFile = FileName
+	ExcelFolder = Folder
 	Headings.Clear
 	Titles.Clear
 	People.Clear
@@ -295,31 +301,6 @@ Public Sub CountSelected As Int
 	Next
 	Return n
 End Sub
-
-'True when everyone with complete data is ticked.
-Public Sub AllSelected As Boolean
-	Dim n As Int = 0
-	For i = 0 To People.Size - 1
-		If ProblemOf(i) = "" Then
-			n = n + 1
-			If IsSelected(i) = False Then Return False
-		End If
-	Next
-	Return n > 0
-End Sub
-
-'People with missing data stay unticked.
-Public Sub SelectAll (Yes As Boolean)
-	For i = 0 To People.Size - 1
-		SelectPerson(i, Yes And ProblemOf(i) = "")
-	Next
-End Sub
-
-Public Sub InvertSelection
-	For i = 0 To People.Size - 1
-		SelectPerson(i, Not(IsSelected(i)) And ProblemOf(i) = "")
-	Next
-End Sub
 #End Region
 
 #Region Checks
@@ -389,12 +370,14 @@ End Sub
 
 #Region Generation
 '1. StartGeneration. 2. GenerateOne for each position up to TotalToGenerate - 1.
-'3. If the format needs PDF, convert WorkFiles. 4. FinishGeneration.
+'3. If the format needs PDF, convert WorkFiles. 4. For a single PDF, join WorkPdfs in SinglePdf. 5. FinishGeneration.
 'Format: pdf, original or both.
 Public Sub StartGeneration (Format As String)
 	mFormat = Format
 	Chosen.Clear
 	Results.Clear
+	ResultPaths.Clear
+	CurrentOutput = ""
 	UsedNames.Initialize
 	For i = 0 To People.Size - 1
 		If IsSelected(i) Then Chosen.Add(People.Get(i))
@@ -450,23 +433,47 @@ Public Sub WorkFiles As List
 	Return paths
 End Sub
 
-'Gives the files their names, puts them in the folder or in a ZIP and saves the batch in the history.
+'PDF files that were created, in order.
+Public Sub WorkPdfs As List
+	Dim paths As List
+	paths.Initialize
+	For i = 0 To Results.Size - 1
+		Dim r As Map = Results.Get(i)
+		If File.Exists(WorkFolder, r.Get("plain") & ".pdf") Then paths.Add(File.Combine(WorkFolder, r.Get("plain") & ".pdf"))
+	Next
+	Return paths
+End Sub
+
+Public Sub SinglePdf As String
+	Return File.Combine(WorkFolder, "single.pdf")
+End Sub
+
+'Gives the files their names, saves them and adds the batch to the history.
+'Mode: files (a folder), zip, or single (one PDF with everything).
 'Returns how many could not be converted to PDF; those stay in the format of the template.
-Public Sub FinishGeneration (AsZip As Boolean) As Int
+Public Sub FinishGeneration (Mode As String) As Int
 	Dim base As String = TemplateLibrary.DocumentsFolder
 	Dim oldFormat As String = DateTime.DateFormat
 	DateTime.DateFormat = "yyyy-MM-dd HH.mm.ss"
 	Dim name As String = mEngine.SafeFileName(BatchName).Replace("_", " ") & " " & DateTime.Date(DateTime.Now)
 	DateTime.DateFormat = oldFormat
-	If AsZip Then
-		File.MakeDir(WorkFolder, "named")
-		NamedFolder = File.Combine(WorkFolder, "named")
-	Else
-		File.MakeDir(base, name)
-		NamedFolder = File.Combine(base, name)
-	End If
-	CurrentOutput = NamedFolder
+	Dim target As String
+	Select Mode
+		Case "zip"
+			File.MakeDir(WorkFolder, "named")
+			target = File.Combine(WorkFolder, "named")
+		Case "single"
+			target = base
+		Case Else
+			File.MakeDir(base, name)
+			target = File.Combine(base, name)
+	End Select
 
+	Dim single As String = name & ".pdf"
+	If Mode = "single" Then
+		File.Copy(SinglePdf, "", base, single)
+		ResultPaths.Add(File.Combine(base, single))
+	End If
 	Dim failed As Int = 0
 	For i = 0 To Results.Size - 1
 		Dim r As Map = Results.Get(i)
@@ -474,39 +481,47 @@ Public Sub FinishGeneration (AsZip As Boolean) As Int
 		Dim fileName As String = r.Get("name") & Extension
 		Dim hasPdf As Boolean = (mFormat <> "original" And File.Exists(WorkFolder, plain & ".pdf"))
 		If mFormat <> "original" And hasPdf = False Then failed = failed + 1
-		If mFormat <> "pdf" Or hasPdf = False Then File.Copy(WorkFolder, plain & Extension, NamedFolder, fileName)
-		If hasPdf Then
+		If mFormat = "original" Or mFormat = "both" Or hasPdf = False Then File.Copy(WorkFolder, plain & Extension, target, fileName)
+		If hasPdf And Mode = "single" Then
+			fileName = single
+		Else If hasPdf Then
 			fileName = r.Get("name") & ".pdf"
-			File.Copy(WorkFolder, plain & ".pdf", NamedFolder, fileName)
+			File.Copy(WorkFolder, plain & ".pdf", target, fileName)
 		End If
 		r.Put("file_name", fileName)
+		If fileName <> single Then ResultPaths.Add(File.Combine(target, fileName))
 	Next
-	If AsZip Then
+	CurrentOutput = target
+	If Mode = "single" Then CurrentOutput = File.Combine(base, single)
+	If Mode = "zip" Then
 		CurrentOutput = File.Combine(base, name & ".zip")
-		mEngine.ZipFolder(NamedFolder, CurrentOutput)
+		mEngine.ZipFolder(target, CurrentOutput)
 	End If
 	If UsesNumber Then TemplateLibrary.SaveNextNumber(CurrentNumber)
 	Database.InsertBatch(BatchName, Template.Get("id"), Template.Get("file_name"), CurrentOutput, Results)
 	Return failed
 End Sub
 
-'Folder or ZIP file of the last batch.
+'Folder, ZIP file or single PDF of the last generation; empty if there is none.
 Public Sub OutputPath As String
 	Return CurrentOutput
 End Sub
 
-'Where the finished files can be opened, also when they were saved in a ZIP.
-Public Sub FilesFolder As String
-	Return NamedFolder
+Public Sub HasResults As Boolean
+	Return CurrentOutput <> ""
 End Sub
 
-Public Sub FileNames As List
-	Dim names As List
-	names.Initialize
-	For i = 0 To Results.Size - 1
-		Dim r As Map = Results.Get(i)
-		names.Add(r.Get("file_name"))
-	Next
-	Return names
+Public Sub ForgetResults
+	CurrentOutput = ""
+	ResultPaths.Clear
+End Sub
+
+'Where each finished document can be opened, also when they were saved in a ZIP.
+Public Sub OutputFiles As List
+	Return ResultPaths
+End Sub
+
+Public Sub TotalCreated As Int
+	Return Results.Size
 End Sub
 #End Region

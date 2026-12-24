@@ -14,11 +14,21 @@ Sub Class_Globals
 	Private Sheet As B4XBitmap
 	Private Cache As Map
 	Private LastField As B4XView
+	Private LastClicked As B4XView
+	Private mRoot As B4XView
+	Private MenuShade As B4XView
+	Private MenuBox As B4XView
+	Public ShiftDown As Boolean
 End Sub
 
 Public Sub Initialize
 	Sheet = xui.LoadBitmap(File.DirAssets, "icons.png")
 	Cache.Initialize
+End Sub
+
+'Menus open over everything inside this view.
+Public Sub SetRoot (RootView As B4XView)
+	mRoot = RootView
 End Sub
 
 #Region Text and images
@@ -83,8 +93,8 @@ Public Sub CreateImage (FileName As String, Side As Int) As B4XView
 End Sub
 
 'Adds the picture to Parent, centred in the given area and with its proportions kept.
-Public Sub AddPicture (Parent As B4XView, FileName As String, Left As Int, Top As Int, Width As Int, Height As Int)
-	If Cache.ContainsKey(FileName) = False Then Cache.Put(FileName, xui.LoadBitmap(File.DirAssets, FileName))
+Public Sub AddPicture (Parent As B4XView, FileName As String, Folder As String, Left As Int, Top As Int, Width As Int, Height As Int)
+	If Cache.ContainsKey(FileName) = False Then Cache.Put(FileName, xui.LoadBitmap(Folder, FileName))
 	Dim bmp As B4XBitmap = Cache.Get(FileName)
 	Dim scale As Double = Min(Width / bmp.Width, Height / bmp.Height)
 	Dim w As Int = bmp.Width * scale
@@ -181,6 +191,25 @@ Public Sub CreateIconButton (Target As Object, Action As String, Value As Object
 	Return p
 End Sub
 
+'Action called with the right mouse button.
+Public Sub SetRightClick (Part As B4XView, Action As String)
+	Dim m As Map = Part.Tag
+	m.Put("right_action", Action)
+End Sub
+
+'Button with a text and a down arrow, for opening a menu.
+Public Sub CreateDropDown (Target As Object, Action As String, Value As Object, Text As String, Icon As Int, Width As Int, Height As Int) As B4XView
+	Dim p As B4XView = CreateClickable(Target, Action, Value, Theme.Surface, Theme.SurfaceHover, Theme.Line, 8dip)
+	Dim left As Int = 12dip
+	If Icon >= 0 Then
+		p.AddView(CreateIcon(Icon, Theme.RowText, 16dip), 12dip, (Height - 16dip) / 2, 16dip, 16dip)
+		left = 36dip
+	End If
+	p.AddView(CreateLabel(Text, 13, Theme.TextMain, True, "CENTER", "LEFT"), left, 0, Width - left - 28dip, Height)
+	p.AddView(CreateIcon(Theme.IC_DOWN, Theme.RowText, 14dip), Width - 24dip, (Height - 14dip) / 2, 14dip, 14dip)
+	Return p
+End Sub
+
 'Rounded choice buttons in a row. Items is a list of Array As String(value, text).
 Public Sub AddPills (Parent As B4XView, Target As Object, Action As String, Items As List, Selected As String, Left As Int, Top As Int, ItemWidth As Int)
 	For i = 0 To Items.Size - 1
@@ -224,8 +253,8 @@ Public Sub AddSegments (Parent As B4XView, Target As Object, Action As String, I
 		If item(1) = "" Then
 			p.AddView(CreateIcon(icon, row, 18dip), (ItemWidth - 18dip) / 2, (Height - 26dip) / 2, 18dip, 18dip)
 		Else
-			p.AddView(CreateIcon(icon, row, 18dip), 16dip, (Height - 26dip) / 2, 18dip, 18dip)
-			p.AddView(CreateLabel(item(1), 14, color, True, "CENTER", "LEFT"), 44dip, 0, ItemWidth - 50dip, Height - 8dip)
+			p.AddView(CreateIcon(icon, row, 18dip), 14dip, (Height - 26dip) / 2, 18dip, 18dip)
+			p.AddView(CreateLabel(item(1), 13, color, True, "CENTER", "LEFT"), 40dip, 0, ItemWidth - 44dip, Height - 8dip)
 		End If
 		box.AddView(p, 4dip + i * ItemWidth, 4dip, ItemWidth, Height - 8dip)
 	Next
@@ -272,47 +301,109 @@ Public Sub CreateScroll (Content As B4XView, Width As Int, ContentHeight As Int)
 	#End If
 End Sub
 
-'Floating menu. Items is a list of Map: action, value, text, icon, row and color.
-Public Sub ShowMenu (Parent As B4XView, Target As Object, Items As List, Right As Int, Top As Int)
-	Dim shade As B4XView = CreateClickable(Me, "Close_Menu", "", Theme.CLEAR, Theme.CLEAR, Theme.CLEAR, 0)
-	Dim width As Int = 236dip
-	Dim height As Int = Items.Size * 42dip + 12dip
-	Dim box As B4XView = CreateCard(Theme.Surface, Theme.Line, 12dip)
-	Parent.AddView(shade, 0, 0, Parent.Width, Parent.Height)
-	Parent.AddView(box, Max(8dip, Right - width), Max(4dip, Min(Top, Parent.Height - height - 14dip)), width, height)
-	Dim closer As Map
-	closer.Initialize
-	closer.Put("shade", shade)
-	closer.Put("box", box)
-	Dim shadeTag As Map = shade.Tag
-	shadeTag.Put("value", closer)
+'Floating menu below the last part clicked. Items is a list made with MenuItem.
+'On choosing, calls Action of Target with the value of the item.
+Public Sub ShowMenu (Target As Object, Items As List)
+	CloseMenu
+	Dim width As Int = 260dip
+	Dim full As Int = Items.Size * 40dip
+	Dim height As Int = Min(full, Min(400dip, mRoot.Height - 80dip)) + 12dip
+	Dim place() As Int = PlaceOf(LastClicked)
+	Dim left As Int = Max(8dip, Min(mRoot.Width - width - 8dip, place(0) + place(2) - width))
+	If place(2) > width Then left = place(0)
+	Dim top As Int = place(1) + place(3) + 4dip
+	If top + height > mRoot.Height - 8dip Then top = Max(8dip, place(1) - height - 4dip)
+	MenuShade = CreateClickable(Me, "Close_Menu", "", Theme.CLEAR, Theme.CLEAR, Theme.CLEAR, 0)
+	mRoot.AddView(MenuShade, 0, 0, mRoot.Width, mRoot.Height)
+	MenuBox = CreateCard(Theme.Surface, Theme.Line, 12dip)
+	mRoot.AddView(MenuBox, left, top, width, height)
+	Dim content As B4XView = CreatePanel(Theme.CLEAR)
 	For i = 0 To Items.Size - 1
 		Dim m As Map = Items.Get(i)
-		Dim choice As Map
-		choice.Initialize
-		choice.Put("target", Target)
-		choice.Put("action", m.Get("action"))
-		choice.Put("value", m.Get("value"))
-		choice.Put("closer", closer)
-		Dim p As B4XView = CreateClickable(Me, "Choose_Menu", choice, Theme.Surface, Theme.SurfaceHover, Theme.CLEAR, 8dip)
-		box.AddView(p, 6dip, 6dip + i * 42dip, width - 12dip, 42dip)
-		p.AddView(CreateIcon(m.Get("icon"), m.Get("row"), 18dip), 12dip, 12dip, 18dip, 18dip)
-		p.AddView(CreateLabel(m.Get("text"), 14, m.Get("color"), False, "CENTER", "LEFT"), 42dip, 0, width - 60dip, 42dip)
+		m.Put("target", Target)
+		Dim p As B4XView = CreateClickable(Me, "Choose_Menu", m, Theme.Surface, Theme.SurfaceHover, Theme.CLEAR, 8dip)
+		content.AddView(p, 6dip, i * 40dip, width - 14dip, 40dip)
+		p.AddView(CreateIcon(m.Get("icon"), m.Get("row"), 18dip), 12dip, 11dip, 18dip, 18dip)
+		p.AddView(CreateLabel(m.Get("text"), 14, m.Get("color"), False, "CENTER", "LEFT"), 42dip, 0, width - 64dip, 40dip)
 	Next
+	MenuBox.AddView(CreateScroll(content, width - 2dip, full), 1dip, 6dip, width - 2dip, height - 12dip)
 End Sub
 
-Private Sub Close_Menu (Closer As Object)
-	Dim m As Map = Closer
-	Dim shade As B4XView = m.Get("shade")
-	Dim box As B4XView = m.Get("box")
-	shade.RemoveViewFromParent
-	box.RemoveViewFromParent
+Public Sub MenuItem (Action As String, Value As Object, Text As String, Icon As Int) As Map
+	Dim m As Map
+	m.Initialize
+	m.Put("action", Action)
+	m.Put("value", Value)
+	m.Put("text", Text)
+	m.Put("icon", Icon)
+	m.Put("row", Theme.RowText)
+	m.Put("color", Theme.TextMain)
+	Return m
+End Sub
+
+'Menu item in red, for deleting.
+Public Sub DangerItem (Action As String, Value As Object, Text As String) As Map
+	Dim m As Map = MenuItem(Action, Value, Text, Theme.COLOR_TRASH)
+	m.Put("row", Theme.ROW_COLOR)
+	m.Put("color", Theme.Accent)
+	Return m
+End Sub
+
+'Left, top, width and height of a part, inside mRoot.
+Private Sub PlaceOf (Part As B4XView) As Int()
+	Dim place() As Int = Array As Int(mRoot.Width / 2, 120dip, 0, 0)
+	If Part.IsInitialized Then
+		Dim jo As JavaObject = Part
+		#If B4J
+		Dim point As JavaObject = jo.RunMethodJO("localToScene", Array(0.0, 0.0))
+		place(0) = point.RunMethod("getX", Null)
+		place(1) = point.RunMethod("getY", Null)
+		#Else
+		Dim a(2) As Int
+		jo.RunMethod("getLocationInWindow", Array(a))
+		Dim b(2) As Int
+		Dim joRoot As JavaObject = mRoot
+		joRoot.RunMethod("getLocationInWindow", Array(b))
+		place(0) = a(0) - b(0)
+		place(1) = a(1) - b(1)
+		#End If
+		place(2) = Part.Width
+		place(3) = Part.Height
+	End If
+	Return place
+End Sub
+
+Public Sub CloseMenu
+	If MenuBox.IsInitialized = False Then Return
+	MenuShade.RemoveViewFromParent
+	MenuBox.RemoveViewFromParent
+	Dim none As B4XView
+	MenuBox = none
+End Sub
+
+Private Sub Close_Menu (Value As Object)
+	CloseMenu
 End Sub
 
 Private Sub Choose_Menu (Choice As Object)
 	Dim m As Map = Choice
-	Close_Menu(m.Get("closer"))
+	CloseMenu
 	CallSub2(m.Get("target"), m.Get("action"), m.Get("value"))
+End Sub
+
+'Text shown when the mouse stops over a part (PC only). Returns the same part.
+Public Sub Tip (Part As B4XView, Text As String) As B4XView
+	#If B4J
+	Dim t As JavaObject
+	t.InitializeNewInstance("javafx.scene.control.Tooltip", Array(Text))
+	Dim duration As JavaObject
+	duration.InitializeStatic("javafx.util.Duration")
+	t.RunMethod("setShowDelay", Array(duration.RunMethod("millis", Array(350.0))))
+	t.RunMethod("setWrapText", Array(True))
+	t.RunMethod("setMaxWidth", Array(420.0))
+	t.RunMethod("install", Array(Part, t))
+	#End If
+	Return Part
 End Sub
 #End Region
 
@@ -393,7 +484,19 @@ Private Sub Touch_Click
 #End If
 	Dim p As B4XView = Sender
 	Dim m As Map = p.Tag
-	CallSub2(m.Get("target"), m.Get("action"), m.Get("value"))
+	LastClicked = p
+	Dim action As String = m.Get("action")
+	#If B4J
+	Dim info As JavaObject = EventData
+	ShiftDown = info.RunMethod("isShiftDown", Null)
+	'Right click opens the menu, in the parts that have one
+	Dim clickedWith As String = info.RunMethod("getButton", Null)
+	If clickedWith = "SECONDARY" Then
+		If m.ContainsKey("right_action") = False Then Return
+		action = m.Get("right_action")
+	End If
+	#End If
+	CallSub2(m.Get("target"), action, m.Get("value"))
 End Sub
 
 #If B4J
@@ -419,6 +522,12 @@ Public Sub OpenExternal (Folder As String, FileName As String)
 	#End If
 End Sub
 
+Public Sub CopyText (Text As String)
+	#If B4J
+	fx.Clipboard.SetString(Text)
+	#End If
+End Sub
+
 Public Sub OpenLink (Url As String)
 	#If B4J
 	fx.ShowExternalDocument(Url)
@@ -429,3 +538,12 @@ Public Sub OpenLink (Url As String)
 	#End If
 End Sub
 #End Region
+
+#If B4J
+'Space inside a field: top, right, bottom and left.
+Public Sub Insets (Top As Double, Right As Double, Bottom As Double, Left As Double) As Object
+	Dim jo As JavaObject
+	jo.InitializeNewInstance("javafx.geometry.Insets", Array(Top, Right, Bottom, Left))
+	Return jo
+End Sub
+#End If

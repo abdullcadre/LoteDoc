@@ -10,7 +10,7 @@ Sub Process_Globals
 	Private IsOpen As Boolean
 	Private Folder As String
 	Private Const DB_NAME As String = "lotedoc.db"
-	Private Const SCHEMA_VERSION As Int = 2
+	Private Const SCHEMA_VERSION As Int = 3
 End Sub
 
 Public Sub Open
@@ -51,6 +51,7 @@ Private Sub UpdateSchema
 	If current >= SCHEMA_VERSION Then Return
 	If current < 1 Then CreateSchema1
 	If current < 2 Then CreateSchema2
+	If current < 3 Then CreateSchema3
 	db.ExecNonQuery("PRAGMA user_version = " & SCHEMA_VERSION)
 End Sub
 
@@ -97,6 +98,11 @@ Private Sub CreateSchema2
 	db.ExecNonQuery("ALTER TABLE participants ADD COLUMN file_name TEXT")
 End Sub
 
+Private Sub CreateSchema3
+	'Hidden batches only appear with the Hidden filter of the history
+	db.ExecNonQuery("ALTER TABLE batches ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
+End Sub
+
 Private Sub Count (Query As String) As Int
 	Dim r As String = db.ExecQuerySingleResult(Query)
 	Return r
@@ -111,7 +117,7 @@ Public Sub CountDrafts As Int
 End Sub
 
 Public Sub CountHistory As Int
-	Return Count("SELECT COUNT(*) FROM batches WHERE deleted_at IS NULL AND status <> 'draft'")
+	Return Count("SELECT COUNT(*) FROM batches WHERE deleted_at IS NULL AND status <> 'draft' AND hidden = 0")
 End Sub
 
 Public Sub CountTrash As Int
@@ -145,25 +151,27 @@ Public Sub InsertTemplate (Name As String, Format As String, Category As String,
 	Return Count("SELECT MAX(id) FROM templates")
 End Sub
 
-'Format can be empty, to list them all.
-Public Sub ListTemplates (Format As String, Limit As Int) As List
+Public Sub ListTemplates As List
+	Return QueryTemplates("deleted_at IS NULL ORDER BY favourite DESC, included, id DESC")
+End Sub
+
+'Returns a Map that is not initialized if the template does not exist or was deleted.
+Public Sub GetTemplate (Id As Int) As Map
+	Dim m As Map
+	Dim found As List = QueryTemplates("deleted_at IS NULL AND id = " & Id)
+	If found.Size > 0 Then m = found.Get(0)
+	Return m
+End Sub
+
+Private Sub QueryTemplates (Condition As String) As List
 	Dim result As List
 	result.Initialize
-	Dim rs As ResultSet = db.ExecQuery2("SELECT * FROM templates WHERE deleted_at IS NULL AND (? = '' OR format = ?) ORDER BY favourite DESC, included, id DESC LIMIT " & Limit, Array As String(Format, Format))
+	Dim rs As ResultSet = db.ExecQuery("SELECT * FROM templates WHERE " & Condition)
 	Do While rs.NextRow
 		result.Add(ReadTemplate(rs))
 	Loop
 	rs.Close
 	Return result
-End Sub
-
-'Returns a Map that is not initialized if the template does not exist.
-Public Sub GetTemplate (Id As Int) As Map
-	Dim m As Map
-	Dim rs As ResultSet = db.ExecQuery("SELECT * FROM templates WHERE deleted_at IS NULL AND id = " & Id)
-	If rs.NextRow Then m = ReadTemplate(rs)
-	rs.Close
-	Return m
 End Sub
 
 Private Sub ReadTemplate (rs As ResultSet) As Map
@@ -177,6 +185,7 @@ Private Sub ReadTemplate (rs As ResultSet) As Map
 	m.Put("included", rs.GetInt("included"))
 	m.Put("original_size", rs.GetLong("original_size"))
 	m.Put("favourite", rs.GetInt("favourite"))
+	m.Put("deleted_at", rs.GetLong("deleted_at"))
 	Return m
 End Sub
 
@@ -191,7 +200,7 @@ End Sub
 #End Region
 
 #Region Batches
-'OutputPath: folder or ZIP file. People: list of Map with number, data (JSON) and file_name.
+'OutputPath: folder, ZIP file or single PDF. People: list of Map with number, data (JSON) and file_name.
 Public Sub InsertBatch (Name As String, TemplateId As Int, TemplateFile As String, OutputPath As String, People As List)
 	db.BeginTransaction
 	Try
@@ -214,11 +223,19 @@ Public Sub InsertBatch (Name As String, TemplateId As Int, TemplateFile As Strin
 	#End If
 End Sub
 
-'List of Map: id, name, file_name, folder, total and created_at.
-Public Sub ListBatches (Limit As Int) As List
+'List of Map: id, name, file_name, folder, total, hidden and created_at.
+Public Sub ListBatches As List
+	Return ReadBatches("deleted_at IS NULL AND status <> 'draft' ORDER BY id DESC")
+End Sub
+
+Public Sub GetBatch (Id As Int) As Map
+	Return ReadBatches("id = " & Id).Get(0)
+End Sub
+
+Private Sub ReadBatches (Condition As String) As List
 	Dim result As List
 	result.Initialize
-	Dim rs As ResultSet = db.ExecQuery("SELECT * FROM batches WHERE deleted_at IS NULL AND status <> 'draft' ORDER BY id DESC LIMIT " & Limit)
+	Dim rs As ResultSet = db.ExecQuery("SELECT * FROM batches WHERE " & Condition)
 	Do While rs.NextRow
 		Dim m As Map
 		m.Initialize
@@ -227,7 +244,9 @@ Public Sub ListBatches (Limit As Int) As List
 		m.Put("file_name", rs.GetString("template_file"))
 		m.Put("folder", rs.GetString("folder"))
 		m.Put("total", rs.GetInt("total"))
+		m.Put("hidden", rs.GetInt("hidden"))
 		m.Put("created_at", rs.GetLong("created_at"))
+		m.Put("deleted_at", rs.GetLong("deleted_at"))
 		result.Add(m)
 	Loop
 	rs.Close
@@ -238,7 +257,7 @@ End Sub
 Public Sub ListFiles (BatchId As Int) As List
 	Dim result As List
 	result.Initialize
-	Dim rs As ResultSet = db.ExecQuery("SELECT file_name FROM participants WHERE file_name IS NOT NULL AND batch_id = " & BatchId & " ORDER BY position")
+	Dim rs As ResultSet = db.ExecQuery("SELECT file_name FROM participants WHERE file_name IS NOT NULL AND batch_id = " & BatchId & " GROUP BY file_name ORDER BY MIN(position)")
 	Do While rs.NextRow
 		result.Add(rs.GetString("file_name"))
 	Loop
@@ -249,5 +268,40 @@ End Sub
 'Goes to the recycle bin; the generated documents are not deleted.
 Public Sub DeleteBatch (Id As Int)
 	db.ExecNonQuery2("UPDATE batches SET deleted_at = ? WHERE id = ?", Array(DateTime.Now, Id))
+End Sub
+#End Region
+
+Public Sub SetHidden (Id As Int, Hidden As Boolean)
+	Dim value As Int = 0
+	If Hidden Then value = 1
+	db.ExecNonQuery2("UPDATE batches SET hidden = ? WHERE id = ?", Array(value, Id))
+End Sub
+
+#Region Recycle bin
+Public Sub ListDeletedTemplates As List
+	Return QueryTemplates("deleted_at IS NOT NULL ORDER BY deleted_at DESC")
+End Sub
+
+Public Sub ListDeletedBatches As List
+	Return ReadBatches("deleted_at IS NOT NULL ORDER BY deleted_at DESC")
+End Sub
+
+Public Sub RestoreTemplate (Id As Int)
+	db.ExecNonQuery("UPDATE templates SET deleted_at = NULL WHERE id = " & Id)
+End Sub
+
+Public Sub RestoreBatch (Id As Int)
+	db.ExecNonQuery("UPDATE batches SET deleted_at = NULL, hidden = 0 WHERE id = " & Id)
+End Sub
+
+'Cannot be undone. Only acts on what is already in the recycle bin.
+Public Sub PurgeTemplate (Id As Int)
+	db.ExecNonQuery("DELETE FROM templates WHERE deleted_at IS NOT NULL AND id = " & Id)
+End Sub
+
+'Cannot be undone. Only acts on what is already in the recycle bin.
+Public Sub PurgeBatch (Id As Int)
+	db.ExecNonQuery("DELETE FROM participants WHERE batch_id IN (SELECT id FROM batches WHERE deleted_at IS NOT NULL AND id = " & Id & ")")
+	db.ExecNonQuery("DELETE FROM batches WHERE deleted_at IS NOT NULL AND id = " & Id)
 End Sub
 #End Region
