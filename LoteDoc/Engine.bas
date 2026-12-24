@@ -34,6 +34,30 @@ Public Sub Fill (Values As Map, Target As String)
 	native.RunMethod("fill", Array(Values, Target))
 End Sub
 
+'Look of the text in position Index of ReadTexts: bold (1 or 0), italic, size, colour (RRGGBB) and align.
+'Size is in points; in HTML it is a percentage. Align is left, center, right or empty.
+Public Sub ReadFormat (Path As String, Format As String, Index As Int) As Map
+	Dim values() As String = native.RunMethod("readFormat", Array(Path, Format, Index))
+	Dim m As Map
+	m.Initialize
+	m.Put("bold", values(0))
+	m.Put("italic", values(1))
+	m.Put("size", values(2))
+	m.Put("color", values(3))
+	m.Put("align", values(4))
+	Return m
+End Sub
+
+'Name: bold, italic, size, color or align, with the values of ReadFormat.
+Public Sub WriteFormat (Path As String, Format As String, Index As Int, Name As String, Value As String)
+	native.RunMethod("writeFormat", Array(Path, Format, Index, Name, Value))
+End Sub
+
+'Copy of the template with a different background in each text. PdfTools uses it to know where each one is.
+Public Sub MarkTexts (Path As String, Format As String, Target As String)
+	native.RunMethod("markTexts", Array(Path, Format, Target))
+End Sub
+
 'The texts of the template, one per paragraph, for the editor.
 Public Sub ReadTexts (Path As String, Format As String) As List
 	Dim texts As List = native.RunMethod("readTexts", Array(Path, Format))
@@ -446,6 +470,339 @@ public void writeTexts(String path, String format, java.util.List<?> oldTexts, j
 	}
 	java.io.OutputStream f = new java.io.FileOutputStream(path);
 	try { f.write(result); } finally { f.close(); }
+}
+
+//---- Formatting of the template texts
+private static final java.util.List<String> WORD_RUN = java.util.Arrays.asList(("rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish webHidden "
+	+ "color spacing w kern position sz szCs highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout specVanish oMath").split(" "));
+private static final java.util.List<String> WORD_PARAGRAPH = java.util.Arrays.asList(("pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs suppressAutoHyphens "
+	+ "kinsoku wordWrap overflowPunct topLinePunct autoSpaceDE autoSpaceDN bidi adjustRightInd snapToGrid spacing ind contextualSpacing mirrorIndents suppressOverlap jc textDirection textAlignment "
+	+ "textboxTightWrap outlineLvl divId cnfStyle rPr sectPr pPrChange").split(" "));
+private static final java.util.List<String> SLIDE_RUN = java.util.Arrays.asList(("ln noFill solidFill gradFill blipFill pattFill grpFill effectLst effectDag highlight uLnTx uLn uFillTx uFill "
+	+ "latin ea cs sym hlinkClick hlinkMouseOver rtl extLst").split(" "));
+
+//Background that identifies a text. PdfTools.indexOf does the opposite.
+private static String markOf(int index) {
+	int n = index + 1;
+	return String.format("%02X%02X%02X", 40 + 30 * (n % 7), 40 + 30 * (n / 7 % 7), 40 + 30 * (n / 49 % 7));
+}
+
+//The elements directly inside a piece of XML: start, end.
+private static java.util.List<int[]> parts(String xml) {
+	java.util.List<int[]> r = new java.util.ArrayList<int[]>();
+	java.util.regex.Matcher m = java.util.regex.Pattern.compile("<(/?)[A-Za-z][^>]*?(/?)>").matcher(xml);
+	int depth = 0, start = 0;
+	while (m.find()) {
+		if (m.group(1).length() > 0) {
+			if (--depth == 0) r.add(new int[] { start, m.end() });
+		} else {
+			if (depth == 0) start = m.start();
+			if (m.group(2).length() == 0) depth++;
+			else if (depth == 0) r.add(new int[] { start, m.end() });
+		}
+	}
+	return r;
+}
+
+private static String nameAt(String xml, int start) {
+	int i = xml.indexOf(':', start) + 1, e = i;
+	while (e < xml.length() && Character.isLetterOrDigit(xml.charAt(e))) e++;
+	return xml.substring(i, e);
+}
+
+//Replaces the elements called remove by a new one, in the place the format requires.
+private static String place(String inner, java.util.List<String> order, String name, String element, String... remove) {
+	java.util.List<String> gone = java.util.Arrays.asList(remove);
+	StringBuilder b = new StringBuilder();
+	boolean done = element.length() == 0;
+	for (int[] p : parts(inner)) {
+		String n = nameAt(inner, p[0]);
+		if (n.equals(name) || gone.contains(n)) continue;
+		if (!done && order.indexOf(n) > order.indexOf(name)) {
+			b.append(element);
+			done = true;
+		}
+		b.append(inner, p[0], p[1]);
+	}
+	if (!done) b.append(element);
+	return b.toString();
+}
+
+private static String attribute(String tag, String name) {
+	java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\s" + name + "=\"([^\"]*)\"").matcher(tag);
+	return m.find() ? m.group(1) : "";
+}
+
+private static String withAttribute(String tag, String name, String value) {
+	tag = tag.replaceAll("\\s" + name + "=\"[^\"]*\"", "");
+	int e = tag.endsWith("/>") ? tag.length() - 2 : tag.length() - 1;
+	return tag.substring(0, e) + " " + name + "=\"" + value + "\"" + tag.substring(e);
+}
+
+//Limits of the properties element (rPr or pPr) that starts at p, or null if there is none.
+private static int[] properties(String xml, int p, String tag) {
+	if (!xml.startsWith("<" + tag, p) || " />".indexOf(xml.charAt(p + tag.length() + 1)) < 0) return null;
+	int e = xml.indexOf('>', p) + 1;
+	if (xml.charAt(e - 2) == '/') return new int[] { p, e };
+	return new int[] { p, xml.indexOf("</" + tag + ">", p) + tag.length() + 3 };
+}
+
+private static String openTag(String element) { return element.substring(0, element.indexOf('>') + 1); }
+
+private static String inside(String element) {
+	int a = element.indexOf('>') + 1, b = element.lastIndexOf("</");
+	return b < a ? "" : element.substring(a, b);
+}
+
+//New properties of a run or paragraph. old is empty when it has none.
+private static String changed(String old, boolean word, String name, String value) {
+	boolean align = name.equals("align");
+	String tag = (word ? "w:" : "a:") + (align ? "pPr" : "rPr");
+	String open = old.length() == 0 ? "<" + tag + ">" : openTag(old), inner = inside(old);
+	if (open.endsWith("/>")) open = open.substring(0, open.length() - 2) + ">";
+	if (word) {
+		String v = " w:val=\"" + value + "\"/>";
+		if (align) inner = place(inner, WORD_PARAGRAPH, "jc", "<w:jc" + v);
+		if (name.equals("bold")) inner = place(place(inner, WORD_RUN, "bCs", ""), WORD_RUN, "b", "<w:b" + v);
+		if (name.equals("italic")) inner = place(place(inner, WORD_RUN, "iCs", ""), WORD_RUN, "i", "<w:i" + v);
+		if (name.equals("color")) inner = place(inner, WORD_RUN, "color", "<w:color" + v);
+		if (name.equals("size")) {
+			v = " w:val=\"" + Math.round(Double.parseDouble(value) * 2) + "\"/>";
+			inner = place(place(inner, WORD_RUN, "szCs", "<w:szCs" + v), WORD_RUN, "sz", "<w:sz" + v);
+		}
+		if (name.equals("mark")) inner = place(inner, WORD_RUN, "shd", "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"" + value + "\"/>", "highlight");
+	} else {
+		if (align) open = withAttribute(open, "algn", value.equals("center") ? "ctr" : value.equals("right") ? "r" : "l");
+		if (name.equals("bold")) open = withAttribute(open, "b", value);
+		if (name.equals("italic")) open = withAttribute(open, "i", value);
+		if (name.equals("size")) open = withAttribute(open, "sz", "" + Math.round(Double.parseDouble(value) * 100));
+		String c = "<a:srgbClr val=\"" + value + "\"/>";
+		if (name.equals("color")) inner = place(inner, SLIDE_RUN, "solidFill", "<a:solidFill>" + c + "</a:solidFill>", "noFill", "gradFill", "blipFill", "pattFill", "grpFill");
+		if (name.equals("mark")) inner = place(inner, SLIDE_RUN, "highlight", "<a:highlight>" + c + "</a:highlight>");
+	}
+	return open + inner + "</" + tag + ">";
+}
+
+//Goes through the texts in the same order as walkXml. count[0] is the position of the next one.
+//Changes the text in position wanted, or marks all of them if wanted is -1. With read, only collects its look.
+private static String formatXml(String xml, int[] count, int wanted, String name, String value, String[] read) {
+	java.util.TreeMap<Integer, int[]> places = new java.util.TreeMap<Integer, int[]>();
+	java.util.Map<Integer, String> texts = new java.util.HashMap<Integer, String>();
+	java.util.List<Integer> pieces = new java.util.ArrayList<Integer>();
+	StringBuilder shown = new StringBuilder();
+	java.util.regex.Matcher m = PIECE.matcher(xml);
+	int paragraph = -1;
+	boolean more = true;
+	while (more) {
+		more = m.find();
+		if (more && m.group(1) != null) {
+			pieces.add(m.start());
+			shown.append(unescape(m.group(2)));
+			continue;
+		}
+		if (shown.toString().trim().length() > 0) {
+			int i = count[0]++;
+			if (wanted == -1 || wanted == i) {
+				boolean word = xml.charAt(pieces.get(0) + 1) == 'w';
+				String w = word ? "w:" : "a:";
+				if (read != null || name.equals("align")) {
+					int[] pp = paragraph < 0 ? null : properties(xml, xml.indexOf('>', paragraph) + 1, w + "pPr");
+					String old = pp == null ? "" : xml.substring(pp[0], pp[1]);
+					if (read != null) {
+						readLook(old, word, read, true);
+						//Where to look for the size when the text does not have its own
+						int shape = word ? -1 : Math.max(xml.lastIndexOf("<p:sp>", pieces.get(0)), xml.lastIndexOf("<p:sp ", pieces.get(0)));
+						int table = word ? -1 : xml.lastIndexOf("<a:tbl>", pieces.get(0));
+						read[6] = word ? old : shape > table ? xml.substring(shape, pieces.get(0)) : "";
+					}
+					else if (paragraph >= 0) {
+						int at = xml.indexOf('>', paragraph) + 1;
+						places.put(at, new int[] { at, pp == null ? at : pp[1] });
+						texts.put(at, changed(old, word, name, value));
+					}
+				}
+				if (read != null || !name.equals("align")) for (int p : pieces) {
+					int run = Math.max(xml.lastIndexOf("<" + w + "r>", p), xml.lastIndexOf("<" + w + "r ", p));
+					if (!word) run = Math.max(run, xml.lastIndexOf("<a:fld ", p));
+					if (run < 0) continue;
+					int at = xml.indexOf('>', run) + 1;
+					int[] rp = properties(xml, at, w + "rPr");
+					String old = rp == null ? "" : xml.substring(rp[0], rp[1]);
+					if (read != null) { readLook(old, word, read, false); break; }
+					places.put(at, new int[] { at, rp == null ? at : rp[1] });
+					texts.put(at, changed(old, word, name, wanted == -1 ? markOf(i) : value));
+				}
+			}
+		}
+		pieces.clear();
+		shown.setLength(0);
+		if (more) paragraph = xml.charAt(m.start() + 1) == '/' ? -1 : m.start();
+	}
+	StringBuilder r = new StringBuilder(xml.length() + 1024);
+	int last = 0;
+	for (int[] p : places.values()) {
+		r.append(xml, last, p[0]).append(texts.get(p[0]));
+		last = p[1];
+	}
+	return r.append(xml, last, xml.length()).toString();
+}
+
+private static void readLook(String old, boolean word, String[] look, boolean paragraph) {
+	if (old.length() == 0) return;
+	String open = openTag(old), inner = inside(old);
+	if (!word) {
+		if (paragraph) {
+			String a = attribute(open, "algn");
+			look[4] = a.equals("ctr") ? "center" : a.equals("r") ? "right" : a.equals("l") ? "left" : "";
+			return;
+		}
+		if (attribute(open, "b").matches("1|true")) look[0] = "1";
+		if (attribute(open, "i").matches("1|true")) look[1] = "1";
+		if (attribute(open, "sz").length() > 0) look[2] = "" + Integer.parseInt(attribute(open, "sz")) / 100.0;
+	}
+	for (int[] p : parts(inner)) {
+		String e = inner.substring(p[0], p[1]), n = nameAt(inner, p[0]), v = attribute(openTag(e), "w:val");
+		if (!word) {
+			if (n.equals("solidFill")) look[3] = attribute(e, "val");
+		} else if (paragraph) {
+			if (n.equals("jc")) look[4] = v.equals("start") ? "left" : v.equals("end") ? "right" : v;
+		} else {
+			boolean on = !v.matches("0|false|off|none");
+			if (n.equals("b")) look[0] = on ? "1" : "0";
+			if (n.equals("i")) look[1] = on ? "1" : "0";
+			if (n.equals("sz")) look[2] = "" + Integer.parseInt(v) / 2.0;
+			if (n.equals("color")) look[3] = v;
+		}
+	}
+}
+
+//HTML: the look goes in a span around the text.
+private static final String SPAN = "<span data-lotedoc=\"\" style=\"";
+
+private static String formatHtml(String html, int wanted, String name, String value, String[] read) {
+	StringBuilder r = new StringBuilder();
+	java.util.regex.Matcher m = HTML_TEXT.matcher(html);
+	int last = 0, i = -1;
+	while (m.find()) {
+		if (m.group(2) == null || unescape(m.group(2)).replaceAll("\\s+", " ").trim().length() == 0) continue;
+		i++;
+		if (wanted != -1 && wanted != i) continue;
+		String raw = m.group(2), body = raw.trim(), style = "";
+		int from = m.start(2) + raw.indexOf(body), to = from + body.length(), open = html.lastIndexOf('<', from);
+		boolean ours = open >= last && html.startsWith(SPAN, open) && html.indexOf('>', open) + 1 == from && html.startsWith("</span>", to);
+		if (ours) {
+			style = html.substring(open + SPAN.length(), html.indexOf('"', open + SPAN.length()));
+			from = open;
+			to += 7;
+		}
+		java.util.Map<String, String> css = new java.util.LinkedHashMap<String, String>();
+		for (String s : style.split(";")) if (s.indexOf(':') > 0) css.put(s.substring(0, s.indexOf(':')).trim(), s.substring(s.indexOf(':') + 1).trim());
+		if (read != null) {
+			if ("700".equals(css.get("font-weight"))) read[0] = "1";
+			if ("italic".equals(css.get("font-style"))) read[1] = "1";
+			if (css.containsKey("font-size")) read[2] = css.get("font-size").replace("%", "");
+			if (css.containsKey("color")) read[3] = css.get("color").replace("#", "");
+			return html;
+		}
+		if (name.equals("bold")) css.put("font-weight", value.equals("1") ? "700" : "400");
+		if (name.equals("italic")) css.put("font-style", value.equals("1") ? "italic" : "normal");
+		if (name.equals("size")) css.put("font-size", value + "%");
+		if (name.equals("color")) css.put("color", "#" + value);
+		if (name.equals("mark")) css.put("background", "#" + markOf(i));
+		r.append(html, last, from).append(SPAN);
+		for (java.util.Map.Entry<String, String> e : css.entrySet()) r.append(e.getKey()).append(":").append(e.getValue()).append(";");
+		r.append("\">").append(body).append("</span>");
+		last = to;
+	}
+	return r.append(html, last, html.length()).toString();
+}
+
+private static byte[] format(String path, String format, int index, String name, String value, String[] read) throws Exception {
+	if (format.equals("HTML")) return formatHtml(readHtml(path), index, name, value, read).getBytes("UTF-8");
+	java.util.Map<String, byte[]> files = openZip(path);
+	int[] count = { 0 };
+	for (java.util.Map.Entry<String, byte[]> e : files.entrySet()) {
+		if (!hasText(e.getKey(), format)) continue;
+		String xml = new String(e.getValue(), "UTF-8"), after = formatXml(xml, count, index, name, value, read);
+		if (read != null && read[5] == null && read[6] != null) read[5] = e.getKey();
+		if (read == null) e.setValue(after.getBytes("UTF-8"));
+	}
+	return read != null ? null : zipBytes(files);
+}
+
+private static void save(byte[] data, String path) throws java.io.IOException {
+	java.io.OutputStream f = new java.io.FileOutputStream(path);
+	try { f.write(data); } finally { f.close(); }
+}
+
+private static String find(String text, String pattern) {
+	java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?s)" + pattern).matcher(text);
+	return m.find() ? m.group(1) : "";
+}
+
+private static String textOf(java.util.Map<String, byte[]> files, String name) throws java.io.IOException {
+	byte[] b = files.get(name);
+	return b == null ? "" : new String(b, "UTF-8");
+}
+
+//File that a slide or a layout is based on.
+private static String basedOn(java.util.Map<String, byte[]> files, String name, String kind) throws java.io.IOException {
+	int p = name.lastIndexOf('/') + 1;
+	String target = find(textOf(files, name.substring(0, p) + "_rels/" + name.substring(p) + ".rels"), "Target=\"[^\"]*?(" + kind + "\\d+\\.xml)\"");
+	return "ppt/" + kind + "s/" + target;
+}
+
+//Size that comes from the style of the paragraph, or from the layout of the slide.
+private static String inheritedSize(java.util.Map<String, byte[]> files, String format, String part, String place) throws java.io.IOException {
+	if (part == null) part = "";
+	if (place == null) place = "";
+	if (format.equals("DOCX")) {
+		String styles = textOf(files, "word/styles.xml"), id = find(place, "<w:pStyle w:val=\"([^\"]*)\"");
+		if (id.length() == 0) id = find(styles, "<w:style (?=[^>]*w:type=\"paragraph\")(?=[^>]*w:default=\"1\")[^>]*w:styleId=\"([^\"]*)\"");
+		for (int i = 0; i < 12 && id.length() > 0; i++) {
+			String style = find(styles, "(<w:style [^>]*w:styleId=\"" + java.util.regex.Pattern.quote(id) + "\".*?</w:style>)"), sz = find(style, "<w:sz w:val=\"(\\d+)\"");
+			if (sz.length() > 0) return "" + Integer.parseInt(sz) / 2.0;
+			id = find(style, "<w:basedOn w:val=\"([^\"]*)\"");
+		}
+		String sz = find(find(styles, "<w:docDefaults>(.*?)</w:docDefaults>"), "<w:sz w:val=\"(\\d+)\"");
+		return sz.length() > 0 ? "" + Integer.parseInt(sz) / 2.0 : "10";
+	}
+	String first = "<a:lvl1pPr.*?<a:defRPr[^>]*\\ssz=\"(\\d+)\"", sz = find(find(place, "<a:lstStyle>(.*?)</a:lstStyle>"), first);
+	String holder = find(place, "(<p:ph[^>]*>)");
+	if (sz.length() == 0 && holder.length() > 0) {
+		String type = attribute(holder, "type"), idx = attribute(holder, "idx");
+		String layout = basedOn(files, part, "slideLayout"), master = basedOn(files, layout, "slideMaster");
+		for (String name : new String[] { layout, master }) {
+			java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?s)<p:sp>.*?</p:sp>").matcher(textOf(files, name));
+			while (m.find() && sz.length() == 0) {
+				String h = find(m.group(), "(<p:ph[^>]*>)");
+				if (h.length() == 0) continue;
+				boolean same = idx.length() > 0 && idx.equals(attribute(h, "idx")) || type.length() > 0 && type.equals(attribute(h, "type"));
+				if (same) sz = find(find(m.group(), "<a:lstStyle>(.*?)</a:lstStyle>"), first);
+			}
+		}
+		if (sz.length() == 0) {
+			String style = type.equals("title") || type.equals("ctrTitle") ? "titleStyle" : type.matches("|body|subTitle|obj") ? "bodyStyle" : "otherStyle";
+			sz = find(find(textOf(files, master), "<p:" + style + ">(.*?)</p:" + style + ">"), first);
+		}
+	}
+	return sz.length() > 0 ? "" + Integer.parseInt(sz) / 100.0 : "18";
+}
+
+public static String[] readFormat(String path, String format, int index) throws Exception {
+	String[] look = { "0", "0", format.equals("HTML") ? "100" : "", "", "", null, null };
+	format(path, format, index, "", "", look);
+	if (look[2].length() == 0) look[2] = inheritedSize(openZip(path), format, look[5], look[6]);
+	if (look[2].endsWith(".0")) look[2] = look[2].substring(0, look[2].length() - 2);
+	return look;
+}
+
+public static void writeFormat(String path, String format, int index, String name, String value) throws Exception {
+	save(format(path, format, index, name, value, null), path);
+}
+
+public static void markTexts(String path, String format, String target) throws Exception {
+	save(format(path, format, -1, "mark", "", null), target);
 }
 
 //---- Excel

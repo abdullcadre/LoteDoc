@@ -102,11 +102,19 @@ End Sub
 'Adds the picture to Parent, centred in the given area and with its proportions kept.
 Public Sub AddPicture (Parent As B4XView, FileName As String, Folder As String, Left As Int, Top As Int, Width As Int, Height As Int)
 	If Cache.ContainsKey(FileName) = False Then Cache.Put(FileName, xui.LoadBitmap(Folder, FileName))
-	Dim bmp As B4XBitmap = Cache.Get(FileName)
-	Dim scale As Double = Min(Width / bmp.Width, Height / bmp.Height)
-	Dim w As Int = bmp.Width * scale
-	Dim h As Int = bmp.Height * scale
-	Parent.AddView(ShowBitmap(bmp), Left + (Width - w) / 2, Top + (Height - h) / 2, w, h)
+	AddBitmap(Parent, Cache.Get(FileName), Left, Top, Width, Height)
+End Sub
+
+Public Sub AddBitmap (Parent As B4XView, Picture As B4XBitmap, Left As Int, Top As Int, Width As Int, Height As Int)
+	Dim scale As Double = Min(Width / Picture.Width, Height / Picture.Height)
+	Dim w As Int = Picture.Width * scale
+	Dim h As Int = Picture.Height * scale
+	Parent.AddView(ShowBitmap(Picture), Left + (Width - w) / 2, Top + (Height - h) / 2, w, h)
+End Sub
+
+'Without keeping it in memory, for pictures that are used only once.
+Public Sub LoadPicture (Folder As String, FileName As String) As B4XBitmap
+	Return xui.LoadBitmap(Folder, FileName)
 End Sub
 #End Region
 
@@ -558,6 +566,11 @@ Private Sub Field_FocusChanged (HasFocus As Boolean)
 	Else
 		x.SetColorAndBorder(Theme.SurfaceSoft, 1dip, Theme.Line, 8dip)
 	End If
+End Sub
+
+'Field that receives what is inserted, even before it has the cursor.
+Public Sub UseField (Field As B4XView)
+	LastField = Field
 End Sub
 
 Public Sub ForgetField

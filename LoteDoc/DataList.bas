@@ -8,7 +8,7 @@ Version=9.85
 'Target receives:
 '  List_Open(key)              click on a row
 '  List_Button(action, key)    button at the end of a row, as Array(action, key)
-'  List_Link(key)              click on the link column
+'  List_Link(key)              click on the second line of a row
 '  List_Action(action)         action over the ticked rows (see PickedKeys)
 '  List_Changed("")            the ticked rows changed
 '  List_Redraw("")             only with InWindow: draw the list again
@@ -23,6 +23,7 @@ Sub Class_Globals
 	Private CurrentFilter As String
 	Private Limit As Int = 150
 	Private LastRow As Int = -1
+	Private RowHeight As Int = 52dip
 	Private pnlHead As B4XView
 	Private pnlBody As B4XView
 	Private Marks As List
@@ -45,8 +46,6 @@ Sub Class_Globals
 	Private FilterEmpty As Map
 	Private HeadHeight As Int
 	Private AreaHeight As Int
-	'Number of the column that is a link, or -1
-	Public LinkColumn As Int = -1
 	'True: a click on the row ticks it instead of opening it
 	Public ClickPicks As Boolean
 	Public CanPick As Boolean = True
@@ -158,7 +157,7 @@ End Sub
 
 #Region Data
 'Each item is a Map: key, cells (Array As String), tags ("|a|b|"), format (icon, optional),
-'locked (cannot be ticked), tone (colour of the last cell: ok or warn), data (template, for cards), star.
+'sub (second line, which calls List_Link; optional) and sub_tip, locked (cannot be ticked), tone (colour of the last cell: ok or warn), data (template, for cards), star.
 Public Sub SetItems (NewItems As List)
 	Items = NewItems
 	Dim kept As Map
@@ -222,6 +221,7 @@ Private Sub Find
 		If CurrentFilter = "" Then ok = Not(tags.Contains("|hidden|"))
 		If ok And wanted <> "" Then
 			Dim all As String = ""
+			If m.ContainsKey("sub") Then all = m.Get("sub") & " "
 			Dim cells() As String = m.Get("cells")
 			For c = 0 To cells.Length - 1
 				all = all & cells(c) & " "
@@ -369,10 +369,13 @@ Private Sub DrawBody
 		Next
 		total = Ceil(count / perRow) * (cards.CARD_HEIGHT + 14dip)
 	Else
+		Dim one As Map = Shown.Get(0)
+		RowHeight = 52dip
+		If one.ContainsKey("sub") Then RowHeight = 64dip
 		For i = 0 To count - 1
-			DrawRow(content, i, Shown.Get(i), i * 52dip, width)
+			DrawRow(content, i, Shown.Get(i), i * RowHeight, width)
 		Next
-		total = count * 52dip
+		total = count * RowHeight
 	End If
 	If Shown.Size > count Then
 		content.AddView(kit.CreateButton(Me, "Show_More", "", Lang.F("Show more ({1})", Shown.Size - count), -1, "soft", 170dip, 38dip), (width - 170dip) / 2, total + 8dip, 170dip, 38dip)
@@ -390,10 +393,10 @@ End Sub
 Private Sub DrawRow (Content As B4XView, Index As Int, Item As Map, Top As Int, Width As Int)
 	Dim key As String = Item.Get("key")
 	Dim row As B4XView = kit.CreateClickable(Me, "Click_Row", Index, Theme.Surface, Theme.SurfaceSoft, Theme.CLEAR, 8dip)
-	Content.AddView(row, 6dip, Top + 2dip, Width - 22dip, 48dip)
+	Content.AddView(row, 6dip, Top + 2dip, Width - 22dip, RowHeight - 4dip)
 	kit.SetRightClick(row, "Right_Click")
 	If Index > 0 Then Content.AddView(kit.CreatePanel(Theme.Line), 16dip, Top, Width - 42dip, 1dip)
-	If CanPick Then DrawMark(Content, Index, Item, 12dip, Top + 10dip, 32dip)
+	If CanPick Then DrawMark(Content, Index, Item, 12dip, Top + RowHeight / 2 - 16dip, 32dip)
 
 	Dim places() As Int = ColumnPlaces(Width)
 	Dim cells() As String = Item.Get("cells")
@@ -405,7 +408,7 @@ Private Sub DrawRow (Content As B4XView, Index As Int, Item As Map, Top As Int, 
 		If c = 0 Then
 			color = Theme.TextMain
 			If format <> "" Then
-				Content.AddView(kit.CreateFormatIcon(format, 28dip), x, Top + 12dip, 28dip, 28dip)
+				Content.AddView(kit.CreateFormatIcon(format, 28dip), x, Top + RowHeight / 2 - 14dip, 28dip, 28dip)
 				x = x + 38dip
 				w = w - 38dip
 			End If
@@ -418,15 +421,13 @@ Private Sub DrawRow (Content As B4XView, Index As Int, Item As Map, Top As Int, 
 					color = Theme.Warning
 			End Select
 		End If
-		If c = LinkColumn And cells(c) <> "" Then
-			Dim link As B4XView = kit.CreateClickable(Me, "Click_Link", key, Theme.CLEAR, Theme.AccentSoft, Theme.CLEAR, 6dip)
-			Content.AddView(link, x - 6dip, Top + 10dip, w, 32dip)
-			link.AddView(kit.CreateIcon(Theme.IC_FOLDER, Theme.RowAccent, 16dip), 6dip, 8dip, 16dip, 16dip)
-			link.AddView(OneLine(cells(c), Theme.Accent, False), 28dip, 0, w - 32dip, 32dip)
-			kit.Tip(link, Item.GetDefault("link_tip", cells(c)))
+		'Added to the row, so a click on the text is a click on the row
+		Dim hasSub As Boolean = (c = 0 And Item.ContainsKey("sub"))
+		If hasSub Then
+			row.AddView(OneLine(cells(c), color, True), x - 6dip, 7dip, w - 8dip, 24dip)
+			DrawSub(Content, Item, x, Top + 32dip, w)
 		Else
-			'Added to the row, so a click on the text is a click on the row
-			row.AddView(OneLine(cells(c), color, c = 0), x - 6dip, 0, w - 8dip, 48dip)
+			row.AddView(OneLine(cells(c), color, c = 0), x - 6dip, 0, w - 8dip, RowHeight - 4dip)
 		End If
 	Next
 
@@ -444,8 +445,21 @@ Private Sub DrawRow (Content As B4XView, Index As Int, Item As Map, Top As Int, 
 			iconRow = Theme.ROW_COLOR
 		End If
 		Dim p As B4XView = kit.CreateIconButton(Me, "Click_Button", Array As String(spec(0), key), icon, iconRow, Theme.SurfaceHover, 34dip, 34dip)
-		Content.AddView(kit.Tip(p, spec(2)), Width - 22dip - (Buttons.Size - b) * 38dip, Top + 9dip, 34dip, 34dip)
+		Content.AddView(kit.Tip(p, spec(2)), Width - 22dip - (Buttons.Size - b) * 38dip, Top + RowHeight / 2 - 17dip, 34dip, 34dip)
 	Next
+End Sub
+
+'Second line of a row: only as wide as its text, so the rest of the row still opens it.
+Private Sub DrawSub (Content As B4XView, Item As Map, Left As Int, Top As Int, Width As Int)
+	Dim text As String = Item.Get("sub")
+	Dim w As Int = Min(Width - 8dip, 34dip + text.Length * 7.4dip)
+	Dim link As B4XView = kit.CreateClickable(Me, "Click_Link", Item.Get("key"), Theme.CLEAR, Theme.AccentSoft, Theme.CLEAR, 6dip)
+	Content.AddView(link, Left - 6dip, Top, w, 24dip)
+	link.AddView(kit.CreateIcon(Theme.IC_FOLDER, Theme.RowAccent, 14dip), 6dip, 5dip, 14dip, 14dip)
+	Dim x As B4XView = OneLine(text, Theme.Accent, False)
+	x.TextSize = 13
+	link.AddView(x, 26dip, 0, w - 28dip, 24dip)
+	kit.Tip(link, Item.GetDefault("sub_tip", text))
 End Sub
 
 'Text that ends in "..." when it does not fit, with the whole text in the tip.

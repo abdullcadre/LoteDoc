@@ -15,7 +15,6 @@ Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage)
 	kit = mKit
 	page = mPage
 	table.Initialize(kit, page, Me)
-	table.LinkColumn = 1
 End Sub
 
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
@@ -25,10 +24,9 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	table.AddFilterEmpty("hidden", Theme.IC_HIDE, Lang.T("No hidden batches"), Lang.T("To hide a batch, open its menu and choose Hide."))
 	table.AddFilterEmpty("", Theme.IC_HIDE, Lang.T("All batches are hidden"), Lang.T("They were not deleted. Show them to open or print them."))
 	table.Columns.Clear
-	table.Columns.Add(Array As String(Lang.T("Batch"), 33))
-	table.Columns.Add(Array As String(Lang.T("Folder"), 34))
-	table.Columns.Add(Array As String(Lang.T("Documents"), 13))
-	table.Columns.Add(Array As String(Lang.T("Date"), 20))
+	table.Columns.Add(Array As String(Lang.T("Batch"), 62))
+	table.Columns.Add(Array As String(Lang.T("Documents"), 16))
+	table.Columns.Add(Array As String(Lang.T("Date"), 22))
 	table.Buttons.Clear
 	table.Buttons.Add(Array As String("print", Theme.IC_PRINT, Lang.T("Print all")))
 	table.Buttons.Add(Array As String("menu", Theme.IC_MORE, Lang.T("Options")))
@@ -55,8 +53,9 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 		If hidden = 1 Then tags = "|hidden|"
 		Dim folderText As String = Lang.T("Files not found")
 		If DocumentStore.Exists(savedAt) Then folderText = TemplateLibrary.NameOf(savedAt)
-		Dim m As Map = table.CreateItem(b.Get("id"), Array As String(b.Get("name"), folderText, b.Get("total"), DateTime.Date(created) & " " & DateTime.Time(created)), tags, DocumentStore.KindOf(savedAt, b.Get("file_name")))
-		m.Put("link_tip", Lang.F("Open folder: {1}", TemplateLibrary.FullPath(DocumentStore.FolderOf(savedAt))))
+		Dim m As Map = table.CreateItem(b.Get("id"), Array As String(b.Get("name"), b.Get("total"), DateTime.Date(created) & " " & DateTime.Time(created)), tags, DocumentStore.KindOf(savedAt, b.Get("file_name")))
+		m.Put("sub", folderText)
+		m.Put("sub_tip", Lang.F("Open folder: {1}", TemplateLibrary.FullPath(DocumentStore.FolderOf(savedAt))))
 		items.Add(m)
 	Next
 	table.SetItems(items)

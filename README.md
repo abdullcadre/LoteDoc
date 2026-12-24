@@ -13,7 +13,7 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.7.0.**
+> **Project status: in development, version 0.8.0.**
 > Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. There is no installable version yet.
 
 ![Home screen](docs/images/home.png)
@@ -72,9 +72,9 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 ![Template library with the menu open](docs/images/template-library.png)
 
-**Template editor.** Change any text without leaving the app and insert fields with a click. The formatting is kept. To change images, colours or layout, *Open in PowerPoint* or *Open in Word* opens the same file there, and LoteDoc uses the saved version.
+**Template editor.** The page appears as it looks. Click a text to edit it, insert fields, and change bold, italic, size, alignment and colour, with undo and redo. The template only changes when you save. *List* shows every text in fields, including the ones on other pages. To change images or move things, *Open in PowerPoint* or *Open in Word* opens the same file there.
 
-![Template text editor](docs/images/template-editor.png)
+![Template editor with a text open](docs/images/template-editor.png)
 
 **1. Files.** One button for each file. The template comes from the library or from the computer.
 
@@ -133,7 +133,7 @@ The last column shows whether a feature already works, or the version it is plan
 | Template library | Import, thumbnails, favourites, duplicate and delete | Working |
 | Lists | Search, filter, tick with Shift, invert and act on several items | Working |
 | Empty states | Explain why a list is empty and what to do next | Working |
-| Template editing | Edit texts and insert fields in the app, or open the file in its own program | Working |
+| Template editing | Click the texts on the page to edit them, insert fields and change their look, with undo; or open the file in its own program | Working |
 | Language and theme | Portuguese or English, light or dark | Working |
 | PPTX, DOCX and HTML templates | The same placeholders work in all three formats | Working |
 | Excel import | Reads the list and matches its columns to the template | Working |
@@ -239,6 +239,8 @@ The interface colours are set in `Theme.bas`.
 | HTML to PDF on Windows | Microsoft Edge, run in the background |
 | PPTX and DOCX to PDF on Windows | LibreOffice or Microsoft Office, already installed on the computer |
 
+The visual editor draws the page with LibreOffice (PowerPoint and Word), Microsoft PowerPoint, or Edge or Chrome (HTML). If none can draw the file, the editor opens in *List*.
+
 ## Repository structure
 
 ```text
@@ -249,7 +251,7 @@ LoteDoc/
 │   ├── SecBatch.bas          Current batch, in four steps
 │   ├── SecDocuments.bas      Generated documents: open and print
 │   ├── SecTemplates.bas      Template library section
-│   ├── SecEditor.bas         Template text editor
+│   ├── SecEditor.bas         Template editor
 │   ├── SecDrafts.bas         Drafts section
 │   ├── SecHistory.bas        History section
 │   ├── SecTrash.bas          Recycle bin section
@@ -262,7 +264,7 @@ LoteDoc/
 │   ├── Lang.bas              Interface language
 │   ├── Batch.bas             One batch: matches data to placeholders and generates
 │   ├── Engine.bas            Reads Excel, fills and edits PPTX, DOCX and HTML
-│   ├── PdfTools.bas          Windows only: converts to PDF and joins PDF files
+│   ├── PdfTools.bas          Windows only: converts to PDF, joins PDF files and draws pages
 │   ├── PrintJob.bas          Joins documents in one PDF for printing
 │   ├── DocumentStore.bas     Finds and deletes the documents of a batch
 │   ├── Database.bas          SQLite access and database schema
@@ -314,6 +316,7 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] Search, filters and selection in every list, recycle bin, thumbnails and single PDF (0.6.0)
 - [x] New empty states, with the next step (0.6.1)
 - [x] Drafts (0.7.0)
+- [x] Visual template editor (0.8.0)
 - [ ] 1.0: repeated names and PNG images on Windows
 - [ ] 1.1: delivery list and more printing options
 - [ ] 1.2: PIN and backups

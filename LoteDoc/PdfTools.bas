@@ -11,7 +11,8 @@ Sub Class_Globals
 	Private mTarget As Object
 End Sub
 
-'Target receives Pdf_Progress(done), Pdf_Finished(done), Pdf_Joined(path) and Pdf_Thumbnail(id).
+'Target receives Pdf_Progress(done), Pdf_Finished(done), Pdf_Joined(path), Pdf_Thumbnail(id)
+'and Pdf_Page(id, boxes).
 Public Sub Initialize (Target As Object)
 	mTarget = Target
 	native = Me
@@ -38,6 +39,22 @@ End Sub
 'Makes a small picture of the first page, one template at a time. The event gives -Id if it was not possible.
 Public Sub Thumbnail (Id As Int, Path As String, Format As String, Target As String, CacheFolder As String)
 	native.RunMethod("thumbnail", Array(Id, Path, Format, Target, CacheFolder))
+End Sub
+
+'For the template editor: picture of the first page, and where each text is. MarkedPath is the copy made by Engine.MarkTexts.
+'The event gives Id and, for each text found, index,left,top,width,height in ten-thousandths of the page, separated by ";".
+'Boxes is empty if it was not possible. Only the last request is answered.
+Public Sub DrawPage (Id As Int, Path As String, MarkedPath As String, Format As String, Target As String, CacheFolder As String)
+	native.RunMethod("drawPage", Array(Id, Path, MarkedPath, Format, Target, CacheFolder))
+End Sub
+
+'If the first page can be shown on this computer.
+Public Sub CanDraw (Format As String) As Boolean
+	Return native.RunMethod("canDraw", Array(Format))
+End Sub
+
+Private Sub Pdf_Page (Id As Int, Boxes As String)
+	CallSub3(mTarget, "Pdf_Page", Id, Boxes)
 End Sub
 
 Private Sub Pdf_Thumbnail (Id As Int)
@@ -253,34 +270,136 @@ public void thumbnail(final int id, final String path, final String format, fina
 	});
 }
 
+public static boolean canDraw(String format) {
+	if (format.equals("HTML")) return findBrowser().length() > 0;
+	return findLibreOffice().length() > 0 || format.equals("PPTX") && hasOffice(format);
+}
+
+//Picture of the first page of each file. Returns null if any of them failed.
+private static java.awt.image.BufferedImage[] firstPages(java.io.File[] files, String format, String cache, int sharp) throws Exception {
+	java.io.File[] png = new java.io.File[files.length];
+	for (int i = 0; i < files.length; i++) {
+		png[i] = new java.io.File(files[i].getParentFile(), files[i].getName().replaceAll("\\.\\w+$", ".png"));
+		png[i].delete();
+	}
+	int w = 0, h = 0;
+	if (format.equals("HTML")) {
+		if (findBrowser().length() == 0) return null;
+		for (int i = 0; i < files.length; i++) {
+			int[] size = pageSize(new String(java.nio.file.Files.readAllBytes(files[i].toPath()), "UTF-8"));
+			w = size[0] * sharp;
+			h = size[1] * sharp;
+			java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findBrowser(), "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions",
+				"--user-data-dir=" + new java.io.File(cache, "browser_profile_thumb").getPath(), "--hide-scrollbars", "--force-device-scale-factor=" + sharp,
+				"--window-size=" + Math.max(size[0], 600) + "," + Math.max(size[1], 600), "--screenshot=" + png[i].getPath()));
+			if (!windows()) c.add("--no-sandbox");
+			c.add(files[i].toPath().toUri().toString());
+			run(c, png[i]);
+		}
+	} else if (findLibreOffice().length() > 0) {
+		java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findLibreOffice(), "-env:UserInstallation=" + new java.io.File(cache, "office_profile").toPath().toUri(),
+			"--headless", "--norestore", "--convert-to", "png", "--outdir", files[0].getParent()));
+		for (java.io.File f : files) c.add(f.getPath());
+		synchronized (OFFICE) { run(c, png[files.length - 1]); }
+	} else if (format.equals("PPTX") && hasOffice(format)) {
+		StringBuilder s = new StringBuilder("$a=New-Object -ComObject PowerPoint.Application\n");
+		for (int i = 0; i < files.length; i++) {
+			s.append("$d=$a.Presentations.Open('").append(files[i].getPath().replace("'", "''")).append("',-1,0,0); $w=1123*").append(sharp)
+				.append("; $h=[int]($w*$d.PageSetup.SlideHeight/$d.PageSetup.SlideWidth); $d.Slides.Item(1).Export('").append(png[i].getPath().replace("'", "''")).append("','PNG',$w,$h); $d.Close()\n");
+		}
+		//PowerPoint has one process for everything: it is only closed if the user has nothing open
+		s.append("if ($a.Presentations.Count -eq 0) { $a.Quit() }\n");
+		java.io.File script = new java.io.File(files[0].getParentFile(), "pages.ps1");
+		java.nio.file.Files.write(script.toPath(), ("\ufeff" + s).getBytes("UTF-8"));
+		run(java.util.Arrays.asList("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script.getPath()), png[files.length - 1]);
+	} else {
+		return null;
+	}
+	java.awt.image.BufferedImage[] r = new java.awt.image.BufferedImage[files.length];
+	for (int i = 0; i < files.length; i++) {
+		if (png[i].length() == 0) return null;
+		r[i] = javax.imageio.ImageIO.read(png[i]);
+		if (r[i] == null) return null;
+		if (w > 0) r[i] = r[i].getSubimage(0, 0, Math.min(w, r[i].getWidth()), Math.min(h, r[i].getHeight()));
+	}
+	return r;
+}
+
+private static volatile int lastPage;
+
+public void drawPage(final int id, final String path, final String marked, final String format, final String target, final String cache) {
+	lastPage = id;
+	THUMBS.submit(() -> {
+		if (id != lastPage) return;
+		String boxes = "";
+		try {
+			java.awt.image.BufferedImage[] i = firstPages(new java.io.File[] { new java.io.File(path), new java.io.File(marked) }, format, cache, 2);
+			if (i != null) {
+				boxes = findBoxes(i[0], i[1]);
+				javax.imageio.ImageIO.write(i[0], "png", new java.io.File(target));
+			}
+		} catch (Throwable e) {
+			e.printStackTrace();
+			boxes = "";
+		}
+		raise("pdf_page", id, boxes);
+	});
+}
+
+//Position of the text a colour belongs to (see Engine.markOf), or -1.
+private static int indexOf(int rgb) {
+	int n = 0;
+	for (int shift = 0; shift <= 16; shift += 8) {
+		int v = (rgb >> shift & 255) - 39;
+		if (v < 0 || v % 30 > 2 || v / 30 > 6) return -1;
+		n = n * 7 + v / 30;
+	}
+	return n - 1;
+}
+
+//Compares the page with the marked copy. Only solid areas count, because the edges of letters mix colours.
+private static String findBoxes(java.awt.image.BufferedImage page, java.awt.image.BufferedImage marked) {
+	int w = Math.min(page.getWidth(), marked.getWidth()), h = Math.min(page.getHeight(), marked.getHeight());
+	java.util.Map<Integer, int[]> found = new java.util.TreeMap<Integer, int[]>();
+	int[][] rows = new int[3][w];
+	for (int y = 0; y < h; y++) {
+		int[] row = rows[y % 3];
+		for (int x = 0; x < w; x++) {
+			int c = marked.getRGB(x, y);
+			row[x] = c == page.getRGB(x, y) ? -1 : indexOf(c);
+		}
+		if (y < 2) continue;
+		for (int x = 2; x < w; x++) {
+			int n = row[x];
+			if (n < 0) continue;
+			boolean solid = true;
+			for (int[] r : rows) if (r[x] != n || r[x - 1] != n || r[x - 2] != n) solid = false;
+			if (!solid) continue;
+			int[] b = found.get(n);
+			if (b == null) found.put(n, b = new int[] { x - 2, y - 2, x, y });
+			b[0] = Math.min(b[0], x - 2);
+			b[1] = Math.min(b[1], y - 2);
+			b[2] = Math.max(b[2], x);
+			b[3] = Math.max(b[3], y);
+		}
+	}
+	StringBuilder s = new StringBuilder("page");
+	for (java.util.Map.Entry<Integer, int[]> e : found.entrySet()) {
+		int[] b = e.getValue();
+		s.append(";").append(e.getKey()).append(",").append(b[0] * 10000L / w).append(",").append(b[1] * 10000L / h).append(",")
+			.append((b[2] - b[0] + 1) * 10000L / w).append(",").append((b[3] - b[1] + 1) * 10000L / h);
+	}
+	return s.toString();
+}
+
 private static boolean makeThumbnail(java.io.File file, String format, java.io.File target, String cache) throws Exception {
 	java.io.File folder = new java.io.File(cache, "thumb_work");
 	folder.mkdirs();
-	java.io.File copy = new java.io.File(folder, "page." + format.toLowerCase()), png = new java.io.File(folder, "page.png");
+	java.io.File copy = new java.io.File(folder, "page." + format.toLowerCase());
 	java.nio.file.Files.copy(file.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-	png.delete();
-	int w = 0, h = 0;
-	java.util.List<String> c;
-	if (format.equals("HTML")) {
-		if (findBrowser().length() == 0) return false;
-		int[] size = pageSize(new String(java.nio.file.Files.readAllBytes(copy.toPath()), "UTF-8"));
-		w = size[0];
-		h = size[1];
-		c = new java.util.ArrayList<String>(java.util.Arrays.asList(findBrowser(), "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions",
-			"--user-data-dir=" + new java.io.File(cache, "browser_profile_thumb").getPath(), "--hide-scrollbars", "--force-device-scale-factor=1",
-			"--window-size=" + Math.max(w, 600) + "," + Math.max(h, 600), "--screenshot=" + png.getPath()));
-		if (!windows()) c.add("--no-sandbox");
-		c.add(copy.toPath().toUri().toString());
-		run(c, png);
-	} else {
-		if (findLibreOffice().length() == 0) return false;
-		c = java.util.Arrays.asList(findLibreOffice(), "-env:UserInstallation=" + new java.io.File(cache, "office_profile").toPath().toUri(),
-			"--headless", "--norestore", "--convert-to", "png", "--outdir", folder.getPath(), copy.getPath());
-		synchronized (OFFICE) { run(c, png); }
-	}
-	if (png.length() == 0) return false;
-	java.awt.image.BufferedImage i = javax.imageio.ImageIO.read(png);
-	if (w > 0) i = i.getSubimage(0, 0, Math.min(w, i.getWidth()), Math.min(h, i.getHeight()));
+	java.awt.image.BufferedImage[] pages = firstPages(new java.io.File[] { copy }, format, cache, 1);
+	if (pages == null) return false;
+	java.awt.image.BufferedImage i = pages[0];
 	//Halving step by step keeps the small text clean
 	double scale = Math.min(1, 420.0 / Math.max(i.getWidth(), i.getHeight()));
 	int tw = (int) Math.round(i.getWidth() * scale), th = (int) Math.round(i.getHeight() * scale);
