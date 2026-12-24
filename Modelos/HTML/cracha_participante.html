@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Crachá de participante</title>
+<style>
+@page { size: 90mm 130mm; margin: 0 }
+* { box-sizing: border-box }
+html, body { margin: 0 }
+body { font-family: Calibri, Carlito, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+.folha { width: 90mm; height: 130mm; overflow: hidden; background: #fff; display: flex; flex-direction: column; text-align: center; color: #14302E }
+.topo { background: #0E6B62; color: #fff; padding: 11mm 6mm 8mm; font-size: 13pt; font-weight: 700; line-height: 1.25; position: relative }
+.furo { position: absolute; top: 4mm; left: 50%; width: 14mm; height: 3mm; margin-left: -7mm; border-radius: 2mm; background: #fff }
+.meio { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 6mm }
+.nome { font-size: 25pt; font-weight: 700; line-height: 1.1 }
+.curso { font-size: 13pt; margin-top: 4mm }
+.tipo { background: #F2B63C; font-size: 15pt; font-weight: 700; padding: 5mm }
+.pe { font-size: 10pt; padding: 0 6mm 5mm }
+</style>
+</head>
+<body>
+<div class="folha">
+<div class="topo"><div class="furo"></div>{{evento}}</div>
+<div class="meio"><div class="nome">{{nome}}</div><div class="curso">{{curso}}</div></div>
+<div class="pe">{{instituicao}}</div>
+<div class="tipo">Participante</div>
+</div>
+</body>
+</html>

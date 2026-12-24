@@ -1,0 +1,11 @@
+MODELOS INCLUÍDOS
+
+PowerPoint: certificado_participacao, certificado_orador, mencao_honrosa
+Word: carta_convite, declaracao_presenca, comunicado
+HTML: convite_cerimonia (A5), certificado_formacao (A4), cracha_participante (90 x 130 mm)
+
+participantes_exemplo.xlsx tem as colunas de que os modelos precisam e a folha "Como preencher".
+
+Para mudar um modelo, trabalhe numa cópia. Escreva cada marcador de uma só vez, por exemplo {{nome}}.
+Nos modelos Word e PowerPoint pode acrescentar o logótipo. No HTML, a imagem deve ficar na mesma pasta do modelo.
+As cópias em PDF usam as letras Calibri e Cambria, que vêm com o Microsoft Office.

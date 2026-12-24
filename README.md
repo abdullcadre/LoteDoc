@@ -1,2 +1,250 @@
+<p align="center">
+  <img src="docs/images/banner.png" alt="LoteDoc: one template, one spreadsheet, every document. Offline." width="100%">
+</p>
+
 # LoteDoc
 
+LoteDoc fills in certificates, letters, invitations, statements and badges in bulk. You choose a template, choose an Excel list, and it produces one finished document per person. It is designed to work without an internet connection.
+
+The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese.
+
+> **Project status: design complete, development starting.**
+> The screens below are from the interactive prototype. The nine templates and the icons are finished and included in this repository. There is no installable version yet.
+
+![Home screen](docs/images/home.png)
+
+## Contents
+
+- [Why LoteDoc](#why-lotedoc)
+- [How it works](#how-it-works)
+- [Screens](#screens)
+- [Features](#features)
+- [Included templates](#included-templates)
+- [Placeholders](#placeholders)
+- [Preparing the Excel file](#preparing-the-excel-file)
+- [Platforms](#platforms)
+- [Technology](#technology)
+- [Repository structure](#repository-structure)
+- [Building](#building)
+- [Roadmap](#roadmap)
+- [Privacy](#privacy)
+- [Author and ownership](#author-and-ownership)
+
+## Why LoteDoc
+
+At many universities, certificates for conferences and training events are filled in by hand: open the model, type the name and course, save, repeat. This is slow and it lets spelling mistakes through.
+
+Word's mail merge helps with some of this, but it does not work with PowerPoint models, and it does not produce one named file per person without macros. LoteDoc is meant to cover the whole job in one place: check the data, generate, preview, save, print and keep a record.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Template<br/>PPTX, DOCX or HTML] --> C[Check placeholders<br/>against columns]
+    B[Participants<br/>XLSX] --> C
+    C --> D[Generate<br/>one document each]
+    D --> E[Preview]
+    E --> F[Save<br/>files or ZIP]
+    E --> G[Print<br/>in bulk]
+    D --> H[(History<br/>SQLite)]
+```
+
+1. **Template.** Pick an included template or import your own. Placeholders such as `{{nome}}` mark where the data goes.
+2. **Data.** Load the Excel list. Correct cells, add rows, and tick or untick people. Missing data is flagged before anything is generated.
+3. **Preview.** Go through the generated PDFs one by one.
+4. **Save.** Choose the folder, the formats, separate files or a ZIP, and how files are named.
+5. **Print.** Send everyone, a selection or a range to the printer.
+
+## Screens
+
+### Template editor
+
+Select a text to change its wording, size, weight or alignment, or to insert a placeholder. Images and artwork are still edited in PowerPoint, Word or an HTML editor.
+
+![Template editor](docs/images/template-editor.png)
+
+### Participant data
+
+![Participant data with a missing value highlighted](docs/images/data.png)
+
+### Preview
+
+![Preview of the generated documents](docs/images/preview.png)
+
+### Save
+
+File names are built from the fields you choose, for example `Ana_Macuácua_Informática.pdf`.
+
+![Save options](docs/images/export.png)
+
+### Bulk printing
+
+![Bulk printing](docs/images/batch-print.png)
+
+### Template library
+
+![Template library](docs/images/template-library.png)
+
+<details>
+<summary><strong>More screens: history, Word letter and settings</strong></summary>
+
+#### History
+
+![History](docs/images/history.png)
+
+#### A Word letter in the editor
+
+![Word letter](docs/images/letter-word.png)
+
+#### Settings
+
+![Settings](docs/images/settings.png)
+
+</details>
+
+## Features
+
+Everything in this table is designed. The last column shows the version it is planned for.
+
+| Feature | What it does | Planned for |
+|---|---|:---:|
+| PPTX, DOCX and HTML templates | The same placeholders work in all three formats | 1.0 |
+| Excel import and editing | Edit, add, remove, tick and untick people | 1.0 |
+| Data checks | Flags missing values, repeated names and unknown placeholders | 1.0 |
+| PDF generation and preview | One PDF per person, viewable before saving | 1.0 |
+| Save options | PDF, PNG or editable files, as separate files or a ZIP | 1.0 |
+| File naming | Combine name, course, event, date and number | 1.0 |
+| History | Reopen and save past batches again | 1.0 |
+| Drafts | Save unfinished work and continue later | 1.1 |
+| Bulk printing | Ranges, copies, documents per sheet, test page, pause | 1.1 |
+| Delivery list | A printed list of names with space for signatures | 1.1 |
+| Recycle bin | Recover deleted batches and drafts | 1.1 |
+| Registration numbers | Automatic numbering of issued documents | 1.2 |
+| PIN and backups | Protects and preserves local data | 1.2 |
+
+## Included templates
+
+![The nine included templates](docs/images/included-templates.png)
+
+| File | Format | Page |
+|---|---|---|
+| [`certificado_participacao.pptx`](Modelos/PowerPoint/certificado_participacao.pptx) | PowerPoint | A4 landscape |
+| [`certificado_orador.pptx`](Modelos/PowerPoint/certificado_orador.pptx) | PowerPoint | A4 landscape |
+| [`mencao_honrosa.pptx`](Modelos/PowerPoint/mencao_honrosa.pptx) | PowerPoint | A4 landscape |
+| [`carta_convite.docx`](Modelos/Word/carta_convite.docx) | Word | A4 portrait |
+| [`declaracao_presenca.docx`](Modelos/Word/declaracao_presenca.docx) | Word | A4 portrait |
+| [`comunicado.docx`](Modelos/Word/comunicado.docx) | Word | A4 portrait |
+| [`convite_cerimonia.html`](Modelos/HTML/convite_cerimonia.html) | HTML | A5 landscape |
+| [`certificado_formacao.html`](Modelos/HTML/certificado_formacao.html) | HTML | A4 landscape |
+| [`cracha_participante.html`](Modelos/HTML/cracha_participante.html) | HTML | 90 × 130 mm |
+
+Each one was filled with a short name and a very long name, then converted to PDF with LibreOffice or Chrome. All of them stayed on one page. People's names in the examples are fictitious.
+
+## Placeholders
+
+| Source | Placeholders |
+|---|---|
+| Excel columns | `{{nome}}` `{{curso}}` `{{evento}}` `{{data}}` `{{hora}}` `{{local}}` `{{carga_horaria}}` `{{assunto}}` `{{mensagem}}` |
+| Settings | `{{instituicao}}` `{{departamento}}` `{{endereco}}` `{{responsavel}}` `{{cargo}}` `{{local_emissao}}` |
+| Automatic | `{{numero}}` (registration number), `{{data_emissao}}` (issue date) |
+
+To make your own template:
+
+- Use lower case, with no spaces or accents inside the braces.
+- Type each placeholder in one go and give all of it the same formatting. Office can otherwise split it into pieces internally.
+- The final text takes the formatting of the placeholder.
+- Leave room for long names.
+- In HTML templates, keep images and fonts beside the file or inside it, so they load offline.
+
+## Preparing the Excel file
+
+Start from [`participantes_exemplo.xlsx`](Modelos/participantes_exemplo.xlsx). The first row holds the column titles, and each row after it is one person. Only the columns your template uses are needed.
+
+| nome | curso | evento | data |
+|---|---|---|---|
+| Ana Macuácua | Informática | Jornadas Científicas | 24 de Dezembro de 2026 |
+| Belmiro Sitoe | Biologia | Jornadas Científicas | 24 de Dezembro de 2026 |
+
+Write dates as text, exactly as they should appear in the document.
+
+## Platforms
+
+Windows is the main version. The Android app is planned as a companion and will be published on Google Play later.
+
+| | Windows (EXE) | Android (APK, Google Play) |
+|---|:---:|:---:|
+| Fill in PPTX, DOCX and HTML | Planned | Planned |
+| Edit the participant list | Planned | Planned |
+| HTML to PDF, offline | Planned | Planned |
+| PPTX and DOCX to PDF, offline | Planned | Not available |
+| Bulk printing | Planned | Limited |
+| History | Planned | Planned |
+
+Android has no offline converter equivalent to LibreOffice or Microsoft Office, so PDF output on the phone relies on HTML templates.
+
+## Technology
+
+| Part | Choice |
+|---|---|
+| Desktop app | [B4J](https://www.b4x.com/b4j.html) |
+| Android app | [B4A](https://www.b4x.com/b4a.html) |
+| Shared code | B4XPages |
+| Local data | SQLite |
+| HTML to PDF on Windows | Microsoft Edge, run in the background |
+| PPTX and DOCX to PDF on Windows | LibreOffice or Microsoft Office, already installed on the computer |
+
+## Repository structure
+
+```text
+LoteDoc/
+├── Assets/Icons/
+│   ├── lotedoc.svg       App icon source
+│   ├── windows/          ICO and PNG for the desktop app
+│   ├── android/res/      Launcher icons, including adaptive and themed
+│   ├── play-store/       Store icon and feature graphic
+│   └── ui/               Interface icons
+├── Modelos/              Included templates and the sample spreadsheet
+├── docs/images/          Images used in this README
+├── B4A/                  Android project (to be added)
+├── B4J/                  Windows project (to be added)
+└── Shared Files/         Files shared by both apps (to be added)
+```
+
+![App icon and interface icons](docs/images/icons.png)
+
+## Building
+
+The B4X projects have not been added yet. Once they are, the plan is:
+
+**Windows (EXE).** Open the project in `B4J/`, then use *Project > Build Standalone Package*. This bundles the Java runtime, so users do not need to install Java. The program runs from its own folder.
+
+**Android (APK).** Open the project in `B4A/`, select *Release*, and compile with the project's signing key.
+
+**Google Play (AAB).** Google Play requires new apps to be uploaded as an Android App Bundle, so the store version is built as an AAB with the same signing key.
+
+Keep the signing key and its password backed up outside this repository. `.gitignore` already excludes key files.
+
+## Roadmap
+
+- [x] Interface design and interactive prototype
+- [x] Nine templates and a sample spreadsheet
+- [x] App, store and interface icons
+- [ ] B4XPages project for B4J and B4A
+- [ ] 1.0: templates, data, generation, preview, saving and history on Windows
+- [ ] 1.1: drafts, bulk printing, delivery list and recycle bin
+- [ ] 1.2: registration numbers, PIN and backups
+- [ ] Portable Windows EXE
+- [ ] Android APK
+- [ ] Google Play release
+
+## Privacy
+
+LoteDoc is designed to keep participant data on the device, in a local SQLite file. It needs no account and no server. Do not commit real participant lists or generated documents to this repository.
+
+## Author and ownership
+
+Developed by **Abdul Cadre Hassamo**.
+
+LoteDoc is being developed as an internal university tool. No open-source licence has been chosen, so please ask before reusing the code or templates.
+
+The interface icons come from [Lucide](https://lucide.dev); their licence is in [`Assets/Icons/ui/LICENSE-lucide.txt`](Assets/Icons/ui/LICENSE-lucide.txt).
