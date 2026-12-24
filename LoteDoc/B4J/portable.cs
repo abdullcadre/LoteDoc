@@ -1,4 +1,4 @@
-﻿// Objects\LoteDoc.exe: the whole program in one file, for the GitHub release.
+﻿// Objects\<version>\LoteDoc.exe: the whole program in one file, for the GitHub release.
 // The first time, it puts the program in a folder called "LoteDoc Portable" beside itself, and opens it. After that it only opens it.
 // The batches and templates stay in that folder (bin\Data), also when a newer version is opened in the same place.
 // LoteDoc.exe --update <process> <folder>: used by the Update button. Waits for that process to end and replaces the program in that folder.

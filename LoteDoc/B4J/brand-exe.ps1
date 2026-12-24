@@ -117,7 +117,10 @@ public static class ExeBrand {
 # ZIP for the GitHub release: everything in build except bin\Data, which holds the batches and templates of this computer
 try {
     $build = (Resolve-Path (Join-Path $PSScriptRoot 'Objects\temp\build')).Path
-    $zip = Join-Path $PSScriptRoot "Objects\LoteDoc-$version-windows.zip"
+    # A folder for each version: the file of the last one may still be open, or on its way to GitHub
+    $release = Join-Path $PSScriptRoot "Objects\$version"
+    [void](New-Item -ItemType Directory -Force $release)
+    $zip = Join-Path $release "LoteDoc-$version-windows.zip"
     if (Test-Path $zip) { Remove-Item $zip }
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -138,7 +141,7 @@ try {
 # LoteDoc.exe, the program in a single file (see portable.cs). The C# compiler is part of Windows.
 try {
     $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-    $out = Join-Path $PSScriptRoot 'Objects\LoteDoc.exe'
+    $out = Join-Path $release 'LoteDoc.exe'
     $code = Join-Path $PSScriptRoot 'Objects\portable.cs'
     if (Test-Path $out) { Remove-Item $out }
     $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'portable.cs')).Replace('"0.0.0"', '"' + $version + '"')
@@ -148,6 +151,6 @@ try {
     Remove-Item $code
     Write-Output "Ready to publish: $out"
 } catch {
-    Write-Output "LoteDoc.exe NOT made: $_"
+    Write-Output "LoteDoc.exe NOT made. If it is open, or being sent to GitHub, wait, close it and build again. $_"
     exit 1
 }
