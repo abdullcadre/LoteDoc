@@ -13,7 +13,7 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.9.1.**
+> **Project status: in development, version 0.9.2.**
 > Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. There is no installable version yet.
 
 ![Home screen](docs/images/home.png)
@@ -273,6 +273,7 @@ LoteDoc/
 │   ├── UpdateCheck.bas       Windows only: asks GitHub for the latest version
 │   ├── DesktopWindow.bas     Windows only: custom window, drag and drop
 │   ├── B4J/LoteDoc.b4j       Windows project
+│   ├── B4J/brand-exe.ps1     Icon and name of the packaged program
 │   ├── B4A/LoteDoc.b4a       Android project
 │   ├── B4i/                  Created by the B4XPages template, not used
 │   └── Shared Files/         Images shared by both apps
@@ -296,7 +297,7 @@ The code is in English. Portuguese interface texts are in `Shared Files/lang_pt.
 
 The release builds are planned as follows:
 
-**Windows (EXE).** In B4J, use *Project > Build Standalone Package*. This bundles the Java runtime, so users do not need to install Java. The result is in `LoteDoc/B4J/Objects/temp/build`: the whole folder is the program, not only `LoteDoc.exe`.
+**Windows (EXE).** In B4J, use *Project > Build Standalone Package*. This bundles the Java runtime, so users do not need to install Java. The result is in `LoteDoc/B4J/Objects/temp/build`: the whole folder is the program, not only `LoteDoc.exe`. After the build, B4J runs [`brand-exe.ps1`](LoteDoc/B4J/brand-exe.ps1), which puts the LoteDoc icon, name and version in `bin/LoteDoc.exe`; without it Windows would show that program as Java.
 
 **Publishing a version on GitHub.**
 

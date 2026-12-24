@@ -137,8 +137,8 @@ public void setup(Object form) {
 	});
 }
 
-//One picture for each size that Windows uses: title, taskbar and Alt+Tab. In the finished program the window
-//belongs to a copy of java.exe, which has no icon of its own, so the taskbar depends on this.
+//One picture for each size that Windows uses: title, taskbar and Alt+Tab. The icon of the program
+//file itself is set by B4J/brand-exe.ps1 after the package is built.
 public void setIcons(String address) {
 	java.util.List<javafx.scene.image.Image> icons = new java.util.ArrayList<javafx.scene.image.Image>();
 	for (int side : new int[] { 16, 24, 32, 48, 64, 128, 192 }) {
