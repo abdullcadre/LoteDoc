@@ -13,7 +13,7 @@
 *.db-journal
 *.db-wal
 *.db-shm
-/Documentos/
+**/Data/
 
 # Office temporary files and system files
 ~$*

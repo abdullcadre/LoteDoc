@@ -11,40 +11,44 @@ Version=9.85
 
 #Macro: Title, Export B4XPages, ide://run?File=%B4X%\Zipper.jar&Args=%PROJECT_NAME%.zip
 
-'Moldura do programa: menu lateral, barra do topo e a secção escolhida.
-'Em ecrãs estreitos (telemóvel), o menu fica escondido e abre com o botão do topo.
+'App frame: title bar, side menu and the current section.
+'On narrow screens (phones) the menu is hidden and opens with the button in the title bar.
 Sub Class_Globals
 	Private Root As B4XView
 	Private xui As XUI
 	Private kit As UIKit
 	#If B4J
-	Private Janela As JanelaPC
-	Private pnlBotoes As B4XView
+	Private Window As DesktopWindow
+	Private pnlWindowButtons As B4XView
 	#End If
-	Private Inicio As SecInicio
-	Private Modelos As SecModelos
-	Private Sobre As SecSobre
-	Private SeccaoLote As SecLote
-	Private Historico As SecHistorico
-	Private Definicoes As SecDefinicoes
-	Private dadosLote As Lote
-	Private pnlFundo As B4XView
-	Private pnlConteudo As B4XView
-	Private pnlTopo As B4XView
-	Private pnlAbrir As B4XView
-	Private pnlSombra As B4XView
-	Private pnlLateral As B4XView
-	Private pnlAviso As B4XView
-	Private pnlLargar As B4XView
-	Private lblTitulo As B4XView
-	Private lblAviso As B4XView
-	Private Seccoes As List
-	Private SeccaoActual As String = "inicio"
-	Private Compacto As Boolean
-	Private MenuAberto As Boolean
-	Private NumeroAviso As Int
-	Private Const LARGURA_MENU As Int = 212dip
-	Private Const ALTURA_TOPO As Int = 76dip
+	Private cards As TemplateCards
+	Private SectionHome As SecHome
+	Private SectionBatch As SecBatch
+	Private SectionTemplates As SecTemplates
+	Private SectionEditor As SecEditor
+	Private SectionHistory As SecHistory
+	Private SectionSettings As SecSettings
+	Private SectionAbout As SecAbout
+	Private mBatch As Batch
+	Private pnlContent As B4XView
+	Private pnlTitle As B4XView
+	Private pnlTitleLine As B4XView
+	Private pnlHeading As B4XView
+	Private pnlMenuButton As B4XView
+	Private pnlShade As B4XView
+	Private pnlSide As B4XView
+	Private pnlToast As B4XView
+	Private pnlDrop As B4XView
+	Private lblHeading As B4XView
+	Private lblToast As B4XView
+	Private Sections As List
+	Private CurrentSection As String = "home"
+	Private Compact As Boolean
+	Private MenuOpen As Boolean
+	Private ToastNumber As Int
+	Private Const SIDE_WIDTH As Int = 224dip
+	Private Const TITLE_HEIGHT As Int = 48dip
+	Private Const HEADING_HEIGHT As Int = 68dip
 End Sub
 
 Public Sub Initialize
@@ -54,411 +58,449 @@ End Sub
 'This event will be called once, before the page becomes visible.
 Private Sub B4XPage_Created (Root1 As B4XView)
 	Root = Root1
-	Root.Color = Tema.COR_PRIMARIA
 	B4XPages.SetTitle(Me, "LoteDoc")
-	BaseDados.Abrir
-	Biblioteca.InstalarIncluidos
-	kit.Initialize
-	Inicio.Initialize(kit, Me)
-	Modelos.Initialize(kit, Me)
-	Sobre.Initialize(kit, Me)
-	dadosLote.Initialize
-	SeccaoLote.Initialize(kit, Me, dadosLote)
-	Historico.Initialize(kit, Me)
-	Definicoes.Initialize(kit, Me)
 	DateTime.DateFormat = "dd/MM/yyyy"
 	DateTime.TimeFormat = "HH:mm"
-
-	Seccoes.Initialize
-	JuntarSeccao("inicio", "Início", Tema.IC_INICIO)
-	JuntarSeccao("lote", "Lote actual", Tema.IC_LOTE)
-	JuntarSeccao("modelos", "Modelos", Tema.IC_MODELOS)
-	JuntarSeccao("rascunhos", "Rascunhos", Tema.IC_RASCUNHOS)
-	JuntarSeccao("historico", "Histórico", Tema.IC_HISTORICO)
-	JuntarSeccao("lixo", "Reciclagem", Tema.IC_LIXO)
-	JuntarSeccao("definicoes", "Definições", Tema.IC_DEFINICOES)
-	JuntarSeccao("sobre", "Sobre", Tema.IC_AUTOR)
-
-	CriarMoldura
+	Database.Open
+	Lang.SetLanguage(Database.GetSetting("language", "pt"))
+	Theme.Apply(Database.GetSetting("theme", "light") = "dark")
+	TemplateLibrary.InstallIncluded
+	kit.Initialize
+	mBatch.Initialize
+	cards.Initialize(kit, Me)
+	SectionHistory.Initialize(kit, Me)
+	SectionHome.Initialize(kit, Me, cards, SectionHistory)
+	SectionBatch.Initialize(kit, Me, mBatch)
+	SectionTemplates.Initialize(kit, Me, cards)
+	SectionEditor.Initialize(kit, Me, cards)
+	SectionSettings.Initialize(kit, Me)
+	SectionAbout.Initialize(kit, Me)
 	#If B4J
-	Janela.Initialize(B4XPages.GetNativeParent(Me), Me)
-	Janela.TornarArrastavel(pnlTopo)
-	Janela.TornarArrastavel(pnlLateral)
+	Window.Initialize(B4XPages.GetNativeParent(Me), Me)
 	#End If
-	Ajustar(Root.Width, Root.Height)
+	CreateFrame
 End Sub
 
 Private Sub B4XPage_Resize (Width As Int, Height As Int)
-	If pnlLateral.IsInitialized = False Then Return
-	Ajustar(Width, Height)
+	If pnlSide.IsInitialized = False Then Return
+	Arrange(Width, Height)
 End Sub
 
-Private Sub JuntarSeccao (Chave As String, Titulo As String, Icone As Int)
+#Region Frame
+'Also used after changing the theme or the language, to redo everything.
+Private Sub CreateFrame
+	Root.RemoveAllViews
+	Root.Color = Theme.Background
+	pnlContent = kit.CreatePanel(Theme.CLEAR)
+	Root.AddView(pnlContent, 0, 0, 100dip, 100dip)
+	pnlHeading = kit.CreatePanel(Theme.CLEAR)
+	Root.AddView(pnlHeading, 0, 0, 100dip, HEADING_HEIGHT)
+	lblHeading = kit.CreateLabel("", 22, Theme.TextMain, True, "CENTER", "LEFT")
+	pnlHeading.AddView(lblHeading, 0, 14dip, 100dip, 40dip)
+
+	pnlToast = kit.CreateCard(Theme.TOAST, Theme.TOAST, 12dip)
+	lblToast = kit.CreateLabel("", 14, Theme.WHITE, False, "CENTER", "LEFT")
+	pnlToast.AddView(lblToast, 18dip, 0, 200dip, 50dip)
+	Root.AddView(pnlToast, 0, 0, 100dip, 50dip)
+	pnlToast.Visible = False
+
+	pnlShade = kit.CreateClickable(Me, "Close_Side", "", Theme.SHADE, Theme.SHADE, Theme.CLEAR, 0)
+	Root.AddView(pnlShade, 0, 0, 100dip, 100dip)
+	CreateSide
+	CreateTitle
+
+	pnlDrop = kit.CreatePanel(0xF2DE3A1F)
+	Root.AddView(pnlDrop, 0, 0, 100dip, 100dip)
+	pnlDrop.Visible = False
+	#If B4J
+	Window.MakeDraggable(pnlTitle)
+	Window.MakeDraggable(pnlHeading)
+	#End If
+	Arrange(Root.Width, Root.Height)
+End Sub
+
+Private Sub CreateTitle
+	pnlTitle = kit.CreatePanel(Theme.Surface)
+	Root.AddView(pnlTitle, 0, 0, 100dip, TITLE_HEIGHT)
+	pnlTitleLine = kit.CreatePanel(Theme.Line)
+	pnlTitle.AddView(pnlTitleLine, 0, TITLE_HEIGHT - 1dip, 100dip, 1dip)
+	pnlMenuButton = kit.CreateIconButton(Me, "Open_Side", "", Theme.IC_MENU, Theme.RowText, Theme.SurfaceHover, 40dip, 36dip)
+	pnlTitle.AddView(pnlMenuButton, 8dip, 6dip, 40dip, 36dip)
+	pnlTitle.AddView(kit.CreateImage("lotedoc.png", 26dip), 54dip, 11dip, 26dip, 26dip)
+	pnlTitle.AddView(kit.CreateLabel("LoteDoc", 15, Theme.TextMain, True, "CENTER", "LEFT"), 90dip, 0, 120dip, TITLE_HEIGHT)
+	#If B4J
+	pnlWindowButtons = kit.CreatePanel(Theme.CLEAR)
+	Root.AddView(pnlWindowButtons, 0, 0, 132dip, 36dip)
+	pnlWindowButtons.AddView(kit.CreateIconButton(Me, "Window_Button", "minimize", Theme.IC_MINIMIZE, Theme.RowText, Theme.SurfaceHover, 40dip, 36dip), 0, 0, 40dip, 36dip)
+	pnlWindowButtons.AddView(kit.CreateIconButton(Me, "Window_Button", "maximize", Theme.IC_SQUARE, Theme.RowText, Theme.SurfaceHover, 40dip, 36dip), 44dip, 0, 40dip, 36dip)
+	pnlWindowButtons.AddView(kit.CreateIconButton(Me, "Window_Button", "close", Theme.IC_CLOSE, Theme.RowText, Theme.AccentSoftHover, 40dip, 36dip), 88dip, 0, 40dip, 36dip)
+	#End If
+End Sub
+
+Private Sub CreateSide
+	pnlSide = xui.CreatePanel("Side")
+	pnlSide.Color = Theme.Surface
+	Root.AddView(pnlSide, 0, 0, SIDE_WIDTH, 100dip)
+	pnlSide.AddView(kit.CreateButton(Me, "New_Batch", "", Lang.T("New batch"), Theme.IC_PLUS, "primary", SIDE_WIDTH - 24dip, 46dip), 12dip, 20dip, SIDE_WIDTH - 24dip, 46dip)
+
+	Sections.Initialize
+	AddSection("home", Lang.T("Home"), Theme.IC_HOME)
+	AddSection("batch", Lang.T("Current batch"), Theme.IC_BATCH)
+	AddSection("templates", Lang.T("Templates"), Theme.IC_TEMPLATES)
+	AddSection("drafts", Lang.T("Drafts"), Theme.IC_DRAFTS)
+	AddSection("history", Lang.T("History"), Theme.IC_HISTORY)
+	AddSection("trash", Lang.T("Recycle bin"), Theme.IC_TRASH)
+	AddSection("settings", Lang.T("Settings"), Theme.IC_SETTINGS)
+	AddSection("about", Lang.T("About"), Theme.IC_ABOUT)
+End Sub
+
+Private Sub AddSection (Key As String, Title As String, Icon As Int)
+	Dim width As Int = SIDE_WIDTH - 24dip
+	Dim p As B4XView = kit.CreateClickable(Me, "Go_Section", Key, Theme.Surface, Theme.SurfaceHover, Theme.CLEAR, 8dip)
+	pnlSide.AddView(p, 12dip, 86dip + Sections.Size * 48dip, width, 44dip)
+	Dim normal As B4XView = kit.CreateIcon(Icon, Theme.RowText, 20dip)
+	Dim active As B4XView = kit.CreateIcon(Icon, Theme.RowAccent, 20dip)
+	Dim caption As B4XView = kit.CreateLabel(Title, 14, Theme.TextMain, False, "CENTER", "LEFT")
+	Dim total As B4XView = kit.CreateLabel("", 12, Theme.TextMuted, True, "CENTER", "RIGHT")
+	Dim mark As B4XView = kit.CreateCard(Theme.PRIMARY, Theme.PRIMARY, 2dip)
+	p.AddView(normal, 14dip, 12dip, 20dip, 20dip)
+	p.AddView(active, 14dip, 12dip, 20dip, 20dip)
+	p.AddView(caption, 46dip, 0, width - 96dip, 44dip)
+	p.AddView(total, width - 54dip, 0, 38dip, 44dip)
+	p.AddView(mark, width - 4dip, 10dip, 4dip, 24dip)
 	Dim m As Map
 	m.Initialize
-	m.Put("chave", Chave)
-	m.Put("titulo", Titulo)
-	m.Put("icone", Icone)
-	Seccoes.Add(m)
+	m.Put("key", Key)
+	m.Put("title", Title)
+	m.Put("panel", p)
+	m.Put("normal", normal)
+	m.Put("active", active)
+	m.Put("label", caption)
+	m.Put("total", total)
+	m.Put("mark", mark)
+	Sections.Add(m)
 End Sub
 
-#Region Moldura
-Private Sub CriarMoldura
-	'O fundo passa para lá da margem direita, para só se verem os cantos redondos da esquerda
-	pnlFundo = kit.CriarCartao(Tema.COR_FUNDO, Tema.COR_FUNDO, 28dip)
-	Root.AddView(pnlFundo, 0, 0, 100dip, 100dip)
-	pnlConteudo = xui.CreatePanel("")
-	pnlConteudo.Color = Tema.TRANSPARENTE
-	Root.AddView(pnlConteudo, 0, 0, 100dip, 100dip)
-
-	pnlTopo = xui.CreatePanel("")
-	pnlTopo.Color = Tema.TRANSPARENTE
-	Root.AddView(pnlTopo, 0, 0, 100dip, ALTURA_TOPO)
-	pnlAbrir = kit.CriarBotaoIcone(Me, "Abrir_Menu", "", Tema.IC_MENU, Tema.LINHA_ESCURA, Tema.COR_AGUA, 44dip, 44dip)
-	pnlTopo.AddView(pnlAbrir, 12dip, 16dip, 44dip, 44dip)
-	lblTitulo = kit.CriarLabel("", 24, Tema.COR_TEXTO, True, "CENTER", "LEFT")
-	pnlTopo.AddView(lblTitulo, 32dip, 16dip, 200dip, 44dip)
-
+Private Sub Arrange (Width As Int, Height As Int)
+	Compact = (Width < 720dip)
+	If Compact = False Then MenuOpen = False
+	ShowSide(MenuOpen)
+	Dim left As Int = SIDE_WIDTH + 1dip
+	If Compact Then left = 0
+	Dim contentWidth As Int = Width - left
+	pnlTitle.SetLayoutAnimated(0, 0, 0, Width, TITLE_HEIGHT)
+	pnlTitleLine.SetLayoutAnimated(0, 0, TITLE_HEIGHT - 1dip, Width, 1dip)
+	pnlMenuButton.Visible = Compact
+	Dim logoLeft As Int = 20dip
+	If Compact Then logoLeft = 54dip
+	pnlTitle.GetView(2).SetLayoutAnimated(0, logoLeft, 11dip, 26dip, 26dip)
+	pnlTitle.GetView(3).SetLayoutAnimated(0, logoLeft + 36dip, 0, 120dip, TITLE_HEIGHT - 1dip)
+	pnlShade.SetLayoutAnimated(0, 0, TITLE_HEIGHT, Width, Height - TITLE_HEIGHT)
+	pnlSide.SetLayoutAnimated(0, 0, TITLE_HEIGHT, SIDE_WIDTH, Height - TITLE_HEIGHT)
+	pnlDrop.SetLayoutAnimated(0, 0, 0, Width, Height)
+	pnlHeading.SetLayoutAnimated(0, left, TITLE_HEIGHT, contentWidth, HEADING_HEIGHT)
+	lblHeading.SetLayoutAnimated(0, ContentMargin, 14dip, contentWidth - 2 * ContentMargin, 40dip)
+	pnlContent.SetLayoutAnimated(0, left, TITLE_HEIGHT + HEADING_HEIGHT, contentWidth, Height - TITLE_HEIGHT - HEADING_HEIGHT)
+	Dim toastWidth As Int = Min(520dip, contentWidth - 40dip)
+	pnlToast.SetLayoutAnimated(0, left + (contentWidth - toastWidth) / 2, Height - 148dip, toastWidth, 50dip)
+	lblToast.SetLayoutAnimated(0, 18dip, 0, toastWidth - 36dip, 50dip)
 	#If B4J
-	pnlBotoes = xui.CreatePanel("")
-	pnlBotoes.Color = Tema.TRANSPARENTE
-	Root.AddView(pnlBotoes, 0, 12dip, 132dip, 36dip)
-	pnlBotoes.AddView(kit.CriarBotaoIcone(Me, "Botao_Janela", "minimizar", Tema.IC_MINIMIZAR, Tema.LINHA_ESCURA, Tema.COR_AGUA_REALCE, 40dip, 36dip), 0, 0, 40dip, 36dip)
-	pnlBotoes.AddView(kit.CriarBotaoIcone(Me, "Botao_Janela", "maximizar", Tema.IC_MAXIMIZAR, Tema.LINHA_ESCURA, Tema.COR_AGUA_REALCE, 40dip, 36dip), 44dip, 0, 40dip, 36dip)
-	pnlBotoes.AddView(kit.CriarBotaoIcone(Me, "Botao_Janela", "fechar", Tema.IC_FECHAR, Tema.LINHA_ESCURA, 0xFFF3B4AA, 40dip, 36dip), 88dip, 0, 40dip, 36dip)
+	pnlWindowButtons.SetLayoutAnimated(0, Width - 136dip, 6dip, 132dip, 36dip)
 	#End If
-
-	pnlAviso = kit.CriarCartao(Tema.COR_ESCURA, Tema.COR_ESCURA, 14dip)
-	lblAviso = kit.CriarLabel("", 14, Tema.COR_BRANCO, False, "CENTER", "LEFT")
-	pnlAviso.AddView(lblAviso, 18dip, 0, 200dip, 48dip)
-	Root.AddView(pnlAviso, 0, 0, 100dip, 48dip)
-	pnlAviso.Visible = False
-
-	pnlSombra = kit.CriarClicavel(Me, "Fechar_Menu", "", Tema.COR_SOMBRA, Tema.COR_SOMBRA, 0)
-	Root.AddView(pnlSombra, 0, 0, 100dip, 100dip)
-
-	CriarLateral
-
-	pnlLargar = kit.CriarCartao(0xF70E6B62, Tema.COR_DESTAQUE, 0)
-	Root.AddView(pnlLargar, 0, 0, 100dip, 100dip)
-	pnlLargar.Visible = False
+	Redraw
 End Sub
 
-Private Sub CriarLateral
-	pnlLateral = xui.CreatePanel("Lateral")
-	pnlLateral.Color = Tema.COR_PRIMARIA
-	Root.AddView(pnlLateral, 0, 0, LARGURA_MENU, 100dip)
-	pnlLateral.AddView(kit.CriarImagem("lotedoc.png", 40dip), 20dip, 20dip, 40dip, 40dip)
-	pnlLateral.AddView(kit.CriarLabel("LoteDoc", 20, Tema.COR_BRANCO, True, "CENTER", "LEFT"), 70dip, 20dip, LARGURA_MENU - 80dip, 40dip)
-	pnlLateral.AddView(kit.CriarBotao(Me, "Ir_Seccao", "lote", "Novo lote", Tema.IC_MAIS, "destaque", LARGURA_MENU - 36dip, 46dip), 18dip, 82dip, LARGURA_MENU - 36dip, 46dip)
-
-	Dim topo As Int = 148dip
-	For i = 0 To Seccoes.Size - 1
-		Dim m As Map = Seccoes.Get(i)
-		'O separador passa para lá do menu, para se unir ao fundo do conteúdo
-		Dim p As B4XView = kit.CriarClicavel(Me, "Ir_Seccao", m.Get("chave"), Tema.TRANSPARENTE, Tema.COR_PRIMARIA_REALCE, 23dip)
-		pnlLateral.AddView(p, 14dip, topo, LARGURA_MENU - 28dip, 46dip)
-		Dim branco As B4XView = kit.CriarIcone(m.Get("icone"), Tema.LINHA_BRANCA, 20dip)
-		Dim escuro As B4XView = kit.CriarIcone(m.Get("icone"), Tema.LINHA_PRIMARIA, 20dip)
-		Dim texto As B4XView = kit.CriarLabel(m.Get("titulo"), 14, Tema.COR_BRANCO, False, "CENTER", "LEFT")
-		Dim total As B4XView = kit.CriarLabel("", 12, Tema.COR_TEXTO_CLARO, True, "CENTER", "RIGHT")
-		p.AddView(branco, 16dip, 13dip, 20dip, 20dip)
-		p.AddView(escuro, 16dip, 13dip, 20dip, 20dip)
-		p.AddView(texto, 48dip, 0, LARGURA_MENU - 120dip, 46dip)
-		p.AddView(total, LARGURA_MENU - 78dip, 0, 34dip, 46dip)
-		m.Put("painel", p)
-		m.Put("branco", branco)
-		m.Put("escuro", escuro)
-		m.Put("texto", texto)
-		m.Put("total", total)
-		topo = topo + 50dip
-	Next
+Private Sub ShowSide (Visible As Boolean)
+	MenuOpen = Visible
+	pnlShade.Visible = (Compact And Visible)
+	pnlSide.Visible = (Not(Compact) Or Visible)
 End Sub
 
-Private Sub Ajustar (Largura As Int, Altura As Int)
-	Compacto = (Largura < 720dip)
-	If Compacto = False Then MenuAberto = False
-	MostrarMenu(MenuAberto)
-	Dim esquerda As Int = LARGURA_MENU
-	If Compacto Then esquerda = 0
-	Dim larguraConteudo As Int = Largura - esquerda
-	If Compacto Then
-		pnlFundo.SetLayoutAnimated(0, -30dip, -30dip, Largura + 60dip, Altura + 60dip)
-	Else
-		pnlFundo.SetLayoutAnimated(0, esquerda, 0, larguraConteudo + 40dip, Altura)
-	End If
-	pnlSombra.SetLayoutAnimated(0, 0, 0, Largura, Altura)
-	pnlLateral.SetLayoutAnimated(0, 0, 0, LARGURA_MENU, Altura)
-	pnlLargar.SetLayoutAnimated(0, 0, 0, Largura, Altura)
-	pnlTopo.SetLayoutAnimated(0, esquerda, 0, larguraConteudo, ALTURA_TOPO)
-	pnlConteudo.SetLayoutAnimated(0, esquerda, ALTURA_TOPO, larguraConteudo, Altura - ALTURA_TOPO)
-	pnlAbrir.Visible = Compacto
-	Dim inicioTitulo As Int = MargemConteudo
-	If Compacto Then inicioTitulo = 64dip
-	lblTitulo.SetLayoutAnimated(0, inicioTitulo, 16dip, larguraConteudo - inicioTitulo - 12dip, 44dip)
-	Dim larguraAviso As Int = Min(520dip, larguraConteudo - 40dip)
-	pnlAviso.SetLayoutAnimated(0, esquerda + (larguraConteudo - larguraAviso) / 2, Altura - 146dip, larguraAviso, 48dip)
-	lblAviso.SetLayoutAnimated(0, 18dip, 0, larguraAviso - 36dip, 48dip)
-	#If B4J
-	pnlBotoes.SetLayoutAnimated(0, Largura - 144dip, 14dip, 132dip, 36dip)
-	#End If
-	Redesenhar
-End Sub
-
-Private Sub MostrarMenu (Aberto As Boolean)
-	MenuAberto = Aberto
-	pnlSombra.Visible = (Compacto And Aberto)
-	pnlLateral.Visible = (Not(Compacto) Or Aberto)
-End Sub
-
-Private Sub ActualizarMenu
-	For i = 0 To Seccoes.Size - 1
-		Dim m As Map = Seccoes.Get(i)
-		Dim chave As String = m.Get("chave")
-		Dim activa As Boolean = (chave = SeccaoActual)
-		Dim fundo As Int = Tema.TRANSPARENTE
-		Dim realce As Int = Tema.COR_PRIMARIA_REALCE
-		Dim cor As Int = Tema.COR_BRANCO
-		If activa Then
-			fundo = Tema.COR_FUNDO
-			realce = Tema.COR_FUNDO
-			cor = Tema.COR_PRIMARIA
-			lblTitulo.Text = m.Get("titulo")
+Private Sub UpdateSide
+	Dim selected As String = CurrentSection
+	If selected = "editor" Then selected = "templates"
+	For i = 0 To Sections.Size - 1
+		Dim m As Map = Sections.Get(i)
+		Dim key As String = m.Get("key")
+		Dim isActive As Boolean = (key = selected)
+		Dim caption As B4XView = m.Get("label")
+		If isActive Then
+			kit.SetColors(m.Get("panel"), Theme.AccentSoft, Theme.AccentSoft, Theme.CLEAR)
+			caption.TextColor = Theme.Accent
+			lblHeading.Text = m.Get("title")
+		Else
+			kit.SetColors(m.Get("panel"), Theme.Surface, Theme.SurfaceHover, Theme.CLEAR)
+			caption.TextColor = Theme.TextMain
 		End If
-		Dim p As B4XView = m.Get("painel")
-		p.SetColorAndBorder(fundo, 0, fundo, 23dip)
-		Dim dados As Map = p.Tag
-		dados.Put("fundo", fundo)
-		dados.Put("realce", realce)
-		Dim branco As B4XView = m.Get("branco")
-		Dim escuro As B4XView = m.Get("escuro")
-		branco.Visible = Not(activa)
-		escuro.Visible = activa
-		Dim texto As B4XView = m.Get("texto")
-		texto.TextColor = cor
+		Dim normal As B4XView = m.Get("normal")
+		Dim active As B4XView = m.Get("active")
+		Dim mark As B4XView = m.Get("mark")
+		normal.Visible = Not(isActive)
+		active.Visible = isActive
+		mark.Visible = isActive
 		Dim total As B4XView = m.Get("total")
-		total.TextColor = cor
-		total.Text = TotalDe(chave)
+		total.Text = TotalOf(key)
 	Next
+	If CurrentSection = "editor" Then lblHeading.Text = Lang.F("Edit texts: {1}", SectionEditor.TemplateName)
 End Sub
 
-Private Sub TotalDe (Chave As String) As String
+Private Sub TotalOf (Key As String) As String
 	Dim n As Int = 0
-	Select Chave
-		Case "modelos"
-			n = BaseDados.TotalModelos
-		Case "rascunhos"
-			n = BaseDados.TotalRascunhos
-		Case "historico"
-			n = BaseDados.TotalHistorico
-		Case "lixo"
-			n = BaseDados.TotalReciclagem
+	Select Key
+		Case "templates"
+			n = Database.CountTemplates
+		Case "drafts"
+			n = Database.CountDrafts
+		Case "history"
+			n = Database.CountHistory
+		Case "trash"
+			n = Database.CountTrash
 	End Select
 	If n = 0 Then Return ""
 	Return n
 End Sub
 
-Public Sub MargemConteudo As Int
-	If Compacto Then Return 20dip
-	Return 32dip
+Public Sub ContentMargin As Int
+	If Compact Then Return 16dip
+	Return 28dip
 End Sub
 
-'Mensagem curta no fundo da janela, que desaparece sozinha.
-Public Sub Avisar (Texto As String)
-	lblAviso.Text = Texto
-	pnlAviso.Visible = True
-	NumeroAviso = NumeroAviso + 1
-	Dim meu As Int = NumeroAviso
-	Dim duracao As Int = 3500
-	If Texto.Length > 60 Then duracao = 7000
-	Sleep(duracao)
-	If meu = NumeroAviso Then pnlAviso.Visible = False
+'Short message at the bottom of the window, which goes away by itself.
+Public Sub ShowToast (Text As String)
+	lblToast.Text = Text
+	pnlToast.Visible = True
+	ToastNumber = ToastNumber + 1
+	Dim mine As Int = ToastNumber
+	Dim duration As Int = 3500
+	If Text.Length > 60 Then duration = 7000
+	Sleep(duration)
+	If mine = ToastNumber Then pnlToast.Visible = False
 End Sub
 #End Region
 
-#Region Secções
-Public Sub Redesenhar
-	ActualizarMenu
-	pnlConteudo.RemoveAllViews
-	Select SeccaoActual
-		Case "inicio"
-			Inicio.Mostrar(pnlConteudo, pnlConteudo.Width, pnlConteudo.Height)
-		Case "modelos"
-			Modelos.Mostrar(pnlConteudo, pnlConteudo.Width, pnlConteudo.Height)
-		Case "sobre"
-			Sobre.Mostrar(pnlConteudo, pnlConteudo.Width, pnlConteudo.Height)
-		Case "lote"
-			SeccaoLote.Mostrar(pnlConteudo, pnlConteudo.Width, pnlConteudo.Height)
-		Case "historico"
-			Historico.Mostrar(pnlConteudo, pnlConteudo.Width, pnlConteudo.Height)
-		Case "definicoes"
-			Definicoes.Mostrar(pnlConteudo, pnlConteudo.Width, pnlConteudo.Height)
+#Region Sections
+Public Sub Redraw
+	UpdateSide
+	pnlContent.RemoveAllViews
+	Dim w As Int = pnlContent.Width
+	Dim h As Int = pnlContent.Height
+	Select CurrentSection
+		Case "home"
+			SectionHome.Show(pnlContent, w, h)
+		Case "batch"
+			SectionBatch.Show(pnlContent, w, h)
+		Case "templates"
+			SectionTemplates.Show(pnlContent, w, h)
+		Case "editor"
+			SectionEditor.Show(pnlContent, w, h)
+		Case "history"
+			SectionHistory.Show(pnlContent, w, h)
+		Case "settings"
+			SectionSettings.Show(pnlContent, w, h)
+		Case "about"
+			SectionAbout.Show(pnlContent, w, h)
 		Case Else
-			DesenharTexto("Este módulo ainda está em construção.")
+			pnlContent.AddView(kit.CreateLabel(Lang.T("This part is still being built."), 14, Theme.TextMuted, False, "TOP", "LEFT"), ContentMargin, 4dip, w - 2 * ContentMargin, 60dip)
 	End Select
 End Sub
 
-Private Sub DesenharTexto (Texto As String)
-	pnlConteudo.AddView(kit.CriarLabel(Texto, 14, Tema.COR_TEXTO_SUAVE, False, "TOP", "LEFT"), MargemConteudo, 4dip, pnlConteudo.Width - 2 * MargemConteudo, 60dip)
+Public Sub OpenSection (Key As String)
+	If CurrentSection = "editor" And SectionEditor.HasChanges Then
+		ShowSide(False)
+		ShowToast(Lang.T("Save or cancel your changes first."))
+		Return
+	End If
+	'The template may have been edited here or in another program
+	If Key = "batch" And SectionBatch.IsGenerating = False Then mBatch.ReloadTemplate
+	CurrentSection = Key
+	ShowSide(False)
+	Redraw
+	If Key = "batch" And mBatch.ErrorText <> "" Then ShowToast(mBatch.ErrorText)
+End Sub
+
+Public Sub UseTemplate (Id As Int)
+	If SectionBatch.IsGenerating Then Return
+	SectionBatch.ClearResult
+	mBatch.SetTemplate(Database.GetTemplate(Id))
+	OpenSection("batch")
+End Sub
+
+Public Sub EditTemplate (Id As Int)
+	If SectionEditor.Load(Id) Then
+		OpenSection("editor")
+	Else
+		ShowToast(Lang.T("The template could not be read. Open it in its own program and save it again."))
+	End If
+End Sub
+
+'Opens the template in PowerPoint, Word or the browser.
+Public Sub OpenTemplate (Id As Int)
+	Dim m As Map = Database.GetTemplate(Id)
+	kit.OpenExternal(TemplateLibrary.TemplatesFolder, m.Get("file_name"))
+	ShowToast(Lang.T("Opening. When you finish, save the file and LoteDoc uses the new version."))
+End Sub
+
+Public Sub TemplateDeleted (Id As Int)
+	If mBatch.HasTemplate Then
+		Dim current As Int = mBatch.Template.Get("id")
+		If current = Id Then mBatch.RemoveTemplate
+	End If
+	Redraw
 End Sub
 #End Region
 
-#Region Ficheiros
-Public Sub NomeModeloEscolhido As String
-	If dadosLote.TemModelo = False Then Return ""
-	Return dadosLote.Modelo.Get("nome")
-End Sub
-
-Public Sub FormatoModeloEscolhido As String
-	If dadosLote.TemModelo = False Then Return ""
-	Return dadosLote.Modelo.Get("formato")
-End Sub
-
-Public Sub NomeExcelEscolhido As String
-	Return dadosLote.ExcelFicheiro
-End Sub
-
-Public Sub ModeloApagado (Id As Int)
-	If dadosLote.TemModelo Then
-		Dim idEscolhido As Int = dadosLote.Modelo.Get("id")
-		If idEscolhido = Id Then dadosLote.RetirarModelo
-	End If
-	Redesenhar
-End Sub
-
-'Recebe qualquer ficheiro escolhido ou largado e decide o que fazer com ele.
-Private Sub ReceberFicheiro (Pasta As String, Ficheiro As String) As Boolean
-	Dim formato As String = Biblioteca.FormatoDe(Ficheiro)
-	If formato = "" Then Return False
-	SeccaoLote.Limpar
-	If formato = "XLSX" Then
-		dadosLote.DefinirExcel(Pasta, Ficheiro)
+#Region Files
+'Accepts any chosen or dropped file and decides what to do with it.
+Private Sub ReceiveFile (Folder As String, FileName As String) As Boolean
+	Dim format As String = TemplateLibrary.FormatOf(FileName)
+	If format = "" Then Return False
+	SectionBatch.ClearResult
+	If format = "XLSX" Then
+		mBatch.SetExcel(Folder, FileName)
 	Else
-		dadosLote.DefinirModelo(BaseDados.ObterModelo(Biblioteca.ImportarModelo(Pasta, Ficheiro)))
+		mBatch.SetTemplate(Database.GetTemplate(TemplateLibrary.ImportTemplate(Folder, FileName)))
 	End If
 	Return True
 End Sub
 
 #If B4J
-Private Sub Arrasto_Estado (Dentro As Boolean)
-	pnlLargar.Visible = Dentro
-	If Dentro = False Then Return
-	pnlLargar.RemoveAllViews
-	Dim topo As Int = pnlLargar.Height / 2 - 70dip
-	pnlLargar.AddView(kit.CriarIcone(Tema.CORES_CARREGAR, Tema.LINHA_CORES, 56dip), pnlLargar.Width / 2 - 28dip, topo, 56dip, 56dip)
-	pnlLargar.AddView(kit.CriarLabel("Largue aqui os ficheiros", 24, Tema.COR_BRANCO, True, "CENTER", "CENTER"), 0, topo + 68dip, pnlLargar.Width, 40dip)
-	pnlLargar.AddView(kit.CriarLabel("Modelos: PowerPoint, Word ou HTML. Participantes: Excel.", 15, Tema.COR_TEXTO_CLARO, False, "CENTER", "CENTER"), 0, topo + 110dip, pnlLargar.Width, 30dip)
+Private Sub Drag_State (Inside As Boolean)
+	pnlDrop.Visible = Inside
+	If Inside = False Then Return
+	pnlDrop.RemoveAllViews
+	Dim top As Int = pnlDrop.Height / 2 - 70dip
+	pnlDrop.AddView(kit.CreateIcon(Theme.IC_UPLOAD, Theme.ROW_WHITE, 48dip), pnlDrop.Width / 2 - 24dip, top, 48dip, 48dip)
+	pnlDrop.AddView(kit.CreateLabel(Lang.T("Drop your files here"), 24, Theme.WHITE, True, "CENTER", "CENTER"), 0, top + 64dip, pnlDrop.Width, 40dip)
+	pnlDrop.AddView(kit.CreateLabel(Lang.T("PowerPoint, Word or HTML, and the Excel list"), 15, Theme.WHITE, False, "CENTER", "CENTER"), 0, top + 106dip, pnlDrop.Width, 30dip)
 End Sub
 
-Private Sub Arrasto_Ficheiros (Caminhos As String)
-	pnlLargar.Visible = False
-	If SeccaoLote.EstaAGerar Then Return
-	Dim aceites As Int = 0
-	Dim recusados As Int = 0
-	Dim lista() As String = Regex.Split(CRLF, Caminhos)
-	For i = 0 To lista.Length - 1
-		If ReceberFicheiro(File.GetFileParent(lista(i)), File.GetName(lista(i))) Then
-			aceites = aceites + 1
-		Else
-			recusados = recusados + 1
-		End If
-	Next
-	If aceites > 0 And SeccaoActual <> "inicio" Then SeccaoActual = "lote"
-	Redesenhar
-	If dadosLote.Erro <> "" Then
-		Avisar(dadosLote.Erro)
+Private Sub Drag_Files (Paths As String)
+	pnlDrop.Visible = False
+	If SectionBatch.IsGenerating Then Return
+	If CurrentSection = "editor" And SectionEditor.HasChanges Then
+		ShowToast(Lang.T("Save or cancel your changes first."))
 		Return
 	End If
-	If recusados > 0 Then
-		Avisar("Só são aceites ficheiros PPTX, DOCX, HTML e XLSX.")
-	Else If aceites = 1 Then
-		Avisar("Ficheiro recebido.")
-	Else
-		Avisar(aceites & " ficheiros recebidos.")
+	Dim accepted As Int = 0
+	Dim items() As String = Regex.Split(CRLF, Paths)
+	For i = 0 To items.Length - 1
+		If ReceiveFile(File.GetFileParent(items(i)), File.GetName(items(i))) Then
+			accepted = accepted + 1
+			If mBatch.ErrorText <> "" Then Exit
+		End If
+	Next
+	Dim problem As String = mBatch.ErrorText
+	If accepted > 0 Then CurrentSection = "batch"
+	Redraw
+	If problem <> "" Then
+		ShowToast(problem)
+	Else If accepted < items.Length Then
+		ShowToast(Lang.T("Only PPTX, DOCX, HTML and XLSX files are accepted."))
 	End If
 End Sub
 
-Private Sub Botao_Janela (Valor As Object)
-	Select Valor
-		Case "minimizar"
-			Janela.Minimizar
-		Case "maximizar"
-			Janela.AlternarMaximizar
-		Case "fechar"
-			Janela.Fechar
+Private Sub Window_Button (Value As Object)
+	Select Value
+		Case "minimize"
+			Window.Minimize
+		Case "maximize"
+			Window.ToggleMaximize
+		Case "close"
+			Window.CloseWindow
 	End Select
 End Sub
 #End If
 
-Private Sub Escolher_Ficheiro (Tipo As Object)
+'Kind: any, excel or import (only adds the template to the library).
+Private Sub Choose_File (Kind As Object)
 	#If B4J
-	If SeccaoLote.EstaAGerar Then Return
-	Dim querExcel As Boolean = ("excel" = Tipo)
-	Dim escolha As FileChooser
-	escolha.Initialize
-	Dim tipos As List
-	tipos.Initialize
-	Dim descricao As String
-	If querExcel Then
-		descricao = "Lista de participantes (Excel)"
-		tipos.Add("*.xlsx")
+	If SectionBatch.IsGenerating Then Return
+	Dim wanted As String = Kind
+	Dim chooser As FileChooser
+	chooser.Initialize
+	Dim types As List
+	types.Initialize
+	Dim description As String = Lang.T("Templates (PowerPoint, Word and HTML)")
+	If wanted = "excel" Then
+		description = Lang.T("List of participants (Excel)")
 	Else
-		descricao = "Modelos (PowerPoint, Word e HTML)"
-		tipos.AddAll(Array As String("*.pptx", "*.docx", "*.html", "*.htm"))
+		types.AddAll(Array As String("*.pptx", "*.docx", "*.html", "*.htm"))
 	End If
-	escolha.Title = descricao
-	escolha.SetExtensionFilter(descricao, tipos)
-	Dim caminho As String = escolha.ShowOpen(B4XPages.GetNativeParent(Me))
-	If caminho = "" Then Return
-	ReceberFicheiro(File.GetFileParent(caminho), File.GetName(caminho))
-	Redesenhar
-	If dadosLote.Erro <> "" Then
-		Avisar(dadosLote.Erro)
-	Else If querExcel = False Then
-		Avisar("Modelo adicionado à biblioteca.")
+	If wanted = "any" Then description = Lang.T("Templates and Excel list")
+	If wanted <> "import" Then types.Add("*.xlsx")
+	chooser.Title = description
+	chooser.SetExtensionFilter(description, types)
+	Dim path As String = chooser.ShowOpen(B4XPages.GetNativeParent(Me))
+	If path = "" Then Return
+	If wanted = "import" Then
+		TemplateLibrary.ImportTemplate(File.GetFileParent(path), File.GetName(path))
+		Redraw
+		ShowToast(Lang.T("Template added to the library."))
+		Return
 	End If
+	ReceiveFile(File.GetFileParent(path), File.GetName(path))
+	Dim problem As String = mBatch.ErrorText
+	CurrentSection = "batch"
+	Redraw
+	If problem <> "" Then ShowToast(problem)
 	#Else
-	Avisar("Escolher ficheiros no telemóvel chega numa próxima versão.")
+	ShowToast(Lang.T("Choosing files on the phone arrives in a later version."))
 	#End If
 End Sub
+
 #If B4J
-Private Sub Escolher_Pasta (Valor As Object)
-	Dim escolha As DirectoryChooser
-	escolha.Initialize
-	escolha.Title = "Pasta dos documentos"
-	Dim pasta As String = escolha.Show(B4XPages.GetNativeParent(Me))
-	If pasta = "" Then Return
-	BaseDados.GuardarDefinicao("pasta_documentos", pasta)
-	Redesenhar
+Private Sub Choose_Folder (Value As Object)
+	Dim chooser As DirectoryChooser
+	chooser.Initialize
+	chooser.Title = Lang.T("Folder")
+	Dim path As String = chooser.Show(B4XPages.GetNativeParent(Me))
+	If path = "" Then Return
+	Database.SaveSetting("documents_folder", path)
+	Redraw
 End Sub
 #End If
 #End Region
 
-#Region Cliques
-Private Sub Ir_Seccao (Chave As Object)
-	SeccaoActual = Chave
-	MostrarMenu(False)
-	Redesenhar
+#Region Clicks
+Private Sub Go_Section (Key As Object)
+	OpenSection(Key)
 End Sub
 
-Private Sub Usar_Modelo (Id As Object)
-	If SeccaoLote.EstaAGerar Then Return
-	SeccaoLote.Limpar
-	dadosLote.DefinirModelo(BaseDados.ObterModelo(Id))
-	Ir_Seccao("lote")
+Private Sub Use_Template (Id As Object)
+	UseTemplate(Id)
 End Sub
 
-Private Sub Abrir_Menu (Valor As Object)
-	MostrarMenu(True)
+Private Sub New_Batch (Value As Object)
+	If SectionBatch.IsGenerating = False Then
+		SectionBatch.ClearResult
+		mBatch.Clear
+	End If
+	OpenSection("batch")
 End Sub
 
-Private Sub Fechar_Menu (Valor As Object)
-	MostrarMenu(False)
+Private Sub Set_Language (Code As Object)
+	Database.SaveSetting("language", Code)
+	Lang.SetLanguage(Code)
+	CreateFrame
 End Sub
 
-'Impede que um toque no menu passe para o que está por trás.
+Private Sub Set_Theme (Name As Object)
+	Database.SaveSetting("theme", Name)
+	Theme.Apply("dark" = Name)
+	CreateFrame
+End Sub
+
+Private Sub Open_Side (Value As Object)
+	ShowSide(True)
+End Sub
+
+Private Sub Close_Side (Value As Object)
+	ShowSide(False)
+End Sub
+
+'Stops a touch on the menu from reaching what is behind it.
 #If B4A
-Private Sub Lateral_Click
+Private Sub Side_Click
 End Sub
 #End If
 #End Region

@@ -11,10 +11,10 @@
 
 LoteDoc fills in certificates, letters, invitations, statements and badges in bulk. You choose a template, choose an Excel list, and it produces one finished document per person. It is designed to work without an internet connection.
 
-The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese.
+The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.3.0.**
-> Working now: LoteDoc reads the Excel list, checks the data and creates one PowerPoint, Word or HTML file per person, with a history of past batches. PDF output, preview and printing are not ready yet, and there is no installable version.
+> **Project status: in development, version 0.4.0.**
+> Working now: LoteDoc reads the Excel list, checks the data and creates one PowerPoint, Word or HTML file per person, with a history of past batches. Template texts can be edited inside the app. PDF output, preview and printing are not ready yet, and there is no installable version.
 
 ![Home screen](docs/images/home.png)
 
@@ -61,7 +61,7 @@ flowchart LR
 4. **Save.** Choose the folder, the formats, separate files or a ZIP, and how files are named.
 5. **Print.** Send everyone, a selection or a range to the printer.
 
-This is the complete plan. Version 0.3.0 covers steps 1 and 2, except editing cells and adding rows, and saves the finished documents in the template's own format. See [Features](#features) for the rest.
+This is the complete plan. Version 0.4.0 covers steps 1 and 2, except editing cells and adding rows, and saves the finished documents in the template's own format. See [Features](#features) for the rest.
 
 ## Screens
 
@@ -69,25 +69,29 @@ This is the complete plan. Version 0.3.0 covers steps 1 and 2, except editing ce
 
 The home screen is shown at the top of this page. Text may look slightly different on your computer, because the app uses the system font.
 
-**Drop files anywhere on the window.** Templates go into the library and the Excel file becomes the participant list.
+**Template library.** Show templates as cards or as a list and filter them by format. The menu on each one lets you use, edit, open, duplicate or mark it as a favourite.
 
-![Dropping files on the window](docs/images/drop-files.png)
+![Template library with the menu open](docs/images/template-library.png)
 
-**Template library.** Mark favourites, import your own templates and delete the ones you added. The nine included templates are always there.
+**Template editor.** Change any text without leaving the app and insert fields with a click. The formatting is kept. To change images, colours or layout, *Open in PowerPoint* or *Open in Word* opens the same file there, and LoteDoc uses the saved version.
 
-![Template library](docs/images/template-library.png)
+![Template text editor](docs/images/template-editor.png)
 
-**Current batch.** Each placeholder shows where its value comes from: the Excel file, the settings or automatic. People with missing data are marked and left out until the Excel file is corrected.
+**Current batch.** Shows which data was found in the Excel file. Anything missing there, such as the institution or who signs, is typed once for everyone and remembered for the next batch.
 
-![Current batch with the participant list](docs/images/new-batch.png)
+![Current batch](docs/images/new-batch.png)
 
 **History.** Open the folder of any past batch, or remove it from the list.
 
 ![History](docs/images/history.png)
 
-**Settings.** Institution details used by the templates, registration numbers and the folder where documents are saved.
+**Settings.** Language, theme and folder.
 
 ![Settings](docs/images/settings.png)
+
+**Dark theme.**
+
+![Home screen in the dark theme](docs/images/dark-theme.png)
 
 **About.**
 
@@ -95,17 +99,7 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 ### Planned screens
 
-These come from the interactive prototype. The finished screens will use the current look.
-
-### Template editor
-
-Select a text to change its wording, size, weight or alignment, or to insert a placeholder. Images and artwork are still edited in PowerPoint, Word or an HTML editor.
-
-![Template editor](docs/images/template-editor.png)
-
-### Participant data
-
-![Participant data with a missing value highlighted](docs/images/data.png)
+These come from the first prototype. The finished screens will use the current look.
 
 ### Preview
 
@@ -121,15 +115,6 @@ File names are built from the fields you choose, for example `Ana_Macuácua_Info
 
 ![Bulk printing](docs/images/batch-print.png)
 
-<details>
-<summary><strong>One more screen: a Word letter</strong></summary>
-
-#### A Word letter in the editor
-
-![Word letter](docs/images/letter-word.png)
-
-</details>
-
 ## Features
 
 The last column shows whether a feature already works, or the version it is planned for.
@@ -138,7 +123,9 @@ The last column shows whether a feature already works, or the version it is plan
 |---|---|:---:|
 | Modern window | Own minimise, maximise and close buttons, resizable from the edges | Working |
 | Drag and drop | Drop templates and Excel files on the window | Working |
-| Template library | Import, favourites and delete | Working |
+| Template library | Import, filter, duplicate, favourites and delete | Working |
+| Template editing | Edit texts and insert fields in the app, or open the file in its own program | Working |
+| Language and theme | Portuguese or English, light or dark | Working |
 | PPTX, DOCX and HTML templates | The same placeholders work in all three formats | Working |
 | Excel import | Reads the list and lets you tick and untick people | Working |
 | Data checks | Flags missing values and placeholders without data | Working |
@@ -178,7 +165,7 @@ Each one was filled with a short name and a very long name, then converted to PD
 | Source | Placeholders |
 |---|---|
 | Excel columns | `{{nome}}` `{{curso}}` `{{evento}}` `{{data}}` `{{hora}}` `{{local}}` `{{carga_horaria}}` `{{assunto}}` `{{mensagem}}` |
-| Settings | `{{instituicao}}` `{{departamento}}` `{{endereco}}` `{{responsavel}}` `{{cargo}}` `{{local_emissao}}` |
+| Excel, or typed once for everyone | `{{instituicao}}` `{{departamento}}` `{{endereco}}` `{{responsavel}}` `{{cargo}}` `{{local_emissao}}` |
 | Automatic | `{{numero}}` (registration number), `{{data_emissao}}` (issue date) |
 
 To make your own template:
@@ -217,16 +204,18 @@ Android has no offline converter equivalent to LibreOffice or Microsoft Office, 
 
 ## Colours
 
-| Use | Colour |
-|---|---|
-| Main | `#0E6B62` |
-| Dark | `#0C2B29` |
-| Accent | `#F2B63C` |
-| Background | `#F3F8F8` |
-| Text | `#14302E` |
-| PowerPoint, Word, HTML, Excel | `#D9572B` `#2F6FC4` `#7A4FB5` `#1F8A4C` |
+| Use | Light | Dark |
+|---|---|---|
+| Main button | `#DE3A1F` | `#DE3A1F` |
+| Accent text | `#CF3318` | `#FF8A6B` |
+| Accent background | `#FFE9E4` | `#3A231E` |
+| Background | `#F5F5FA` | `#0F1012` |
+| Cards | `#FFFFFF` | `#1C1E22` |
+| Text | `#26262B` | `#F4F4F6` |
 
-All of them are set in `Tema.bas`.
+PowerPoint, Word, HTML and Excel use `#F0512F` `#3B7DED` `#8450E8` `#1FA855`.
+
+The interface colours are set in `Theme.bas`.
 
 ## Technology
 
@@ -244,20 +233,23 @@ All of them are set in `Tema.bas`.
 ```text
 LoteDoc/
 ├── LoteDoc/                  B4X source code
-│   ├── B4XMainPage.bas       Window layout, side menu and file handling
-│   ├── SecInicio.bas         Home section
-│   ├── SecModelos.bas        Template library section
-│   ├── SecLote.bas           Current batch: files, checks, participants, progress
-│   ├── SecHistorico.bas      History section
-│   ├── SecDefinicoes.bas     Settings section
-│   ├── SecSobre.bas          About section
-│   ├── Lote.bas              One batch: matches data to placeholders and generates
-│   ├── Motor.bas             Engine: reads Excel, fills PPTX, DOCX and HTML
-│   ├── UIKit.bas             UI kit: text, icons, buttons, cards
-│   ├── Tema.bas              Colours, icon positions, version, author
-│   ├── BaseDados.bas         SQLite access and database schema
-│   ├── Biblioteca.bas        Template files: included and imported
-│   ├── JanelaPC.bas          Windows only: custom window, drag and drop
+│   ├── B4XMainPage.bas       Title bar, side menu and file handling
+│   ├── SecHome.bas           Home section
+│   ├── SecBatch.bas          Current batch: files, data, participants, progress
+│   ├── SecTemplates.bas      Template library section
+│   ├── SecEditor.bas         Template text editor
+│   ├── SecHistory.bas        History section
+│   ├── SecSettings.bas       Settings section
+│   ├── SecAbout.bas          About section
+│   ├── TemplateCards.bas     Template cards and their menu
+│   ├── UIKit.bas             UI kit: text, icons, buttons, fields, menus
+│   ├── Theme.bas             Light and dark colours, icon positions, version
+│   ├── Lang.bas              Interface language
+│   ├── Batch.bas             One batch: matches data to placeholders and generates
+│   ├── Engine.bas            Reads Excel, fills and edits PPTX, DOCX and HTML
+│   ├── Database.bas          SQLite access and database schema
+│   ├── TemplateLibrary.bas   Template files: included and imported
+│   ├── DesktopWindow.bas     Windows only: custom window, drag and drop
 │   ├── B4J/LoteDoc.b4j       Windows project
 │   ├── B4A/LoteDoc.b4a       Android project
 │   ├── B4i/                  Created by the B4XPages template, not used
@@ -276,7 +268,9 @@ LoteDoc/
 
 ## Building
 
-**Run from source.** Open `LoteDoc/B4J/LoteDoc.b4j` in B4J and press *Run*. It needs the `jSQL` and `JavaObject` libraries and the SQLite JDBC driver, which come with B4J. During development the database is created in `LoteDoc/B4J/Objects/Dados/`, and the finished documents go to `Documentos` inside it unless you choose another folder.
+The code is in English. Portuguese interface texts are in `Shared Files/lang_pt.txt`, one `English=Portuguese` pair per line.
+
+**Run from source.** Open `LoteDoc/B4J/LoteDoc.b4j` in B4J and press *Run*. It needs the `jSQL` and `JavaObject` libraries and the SQLite JDBC driver, which come with B4J. During development the database is created in `LoteDoc/B4J/Objects/Data/`, and the finished documents go to `Documents` inside it unless you choose another folder.
 
 The release builds are planned as follows:
 
@@ -297,6 +291,7 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] App window, side menu and database (0.1.0)
 - [x] UI kit, modern window, template library and drag and drop (0.2.0)
 - [x] Generation engine, Excel import, history and settings (0.3.0)
+- [x] New look, dark theme, two languages and template editor (0.4.0)
 - [ ] PDF output and preview
 - [ ] 1.0: templates, data, editing the list, preview and saving on Windows
 - [ ] 1.1: drafts, bulk printing, delivery list and recycle bin

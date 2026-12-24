@@ -1,16 +1,18 @@
 ﻿Build1=Default,mz.lotedoc.app
-File10=ic_historico.png
-File11=ic_inicio.png
-File12=ic_lixo.png
-File13=ic_lote.png
-File14=ic_menu.png
-File15=ic_modelos.png
-File16=ic_rascunhos.png
-File17=icones.png
-File18=lotedoc.png
-File19=MainPage.bal
+File10=lang_pt.txt
+File11=lotedoc.png
+File12=mainpage.bal
+File13=mencao_honrosa.pptx
+File14=thumb_carta_convite.png
+File15=thumb_certificado_formacao.png
+File16=thumb_certificado_orador.png
+File17=thumb_certificado_participacao.png
+File18=thumb_comunicado.png
+File19=thumb_convite_cerimonia.png
 File1=carta_convite.docx
-File20=mencao_honrosa.pptx
+File20=thumb_cracha_participante.png
+File21=thumb_declaracao_presenca.png
+File22=thumb_mencao_honrosa.png
 File2=certificado_formacao.html
 File3=certificado_orador.pptx
 File4=certificado_participacao.pptx
@@ -18,7 +20,7 @@ File5=comunicado.docx
 File6=convite_cerimonia.html
 File7=cracha_participante.html
 File8=declaracao_presenca.docx
-File9=ic_definicoes.png
+File9=icons.png
 FileGroup10=Default Group
 FileGroup11=Default Group
 FileGroup12=Default Group
@@ -31,6 +33,8 @@ FileGroup18=Default Group
 FileGroup19=Default Group
 FileGroup1=Default Group
 FileGroup20=Default Group
+FileGroup21=Default Group
+FileGroup22=Default Group
 FileGroup2=Default Group
 FileGroup3=Default Group
 FileGroup4=Default Group
@@ -45,28 +49,31 @@ Library2=b4xpages
 Library3=sql
 Library4=javaobject
 ManifestCode='This code will be applied to the manifest file during compilation.~\n~'You do not need to modify it in most cases.~\n~'See this link for for more information: https://www.b4x.com/forum/showthread.php?p=78136~\n~AddManifestText(~\n~<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="36"/>~\n~<supports-screens android:largeScreens="true" ~\n~    android:normalScreens="true" ~\n~    android:smallScreens="true" ~\n~    android:anyDensity="true"/>)~\n~SetApplicationAttribute(android:icon, "@drawable/icon")~\n~SetApplicationAttribute(android:label, "$LABEL$")~\n~CreateResourceFromFile(Macro, Themes.LightTheme)~\n~'End of default text.~\n~
-Module10=|relative|..\SecModelos
-Module11=|relative|..\SecSobre
-Module12=|relative|..\Tema
-Module13=|relative|..\UIKit
+Module10=|relative|..\SecHome
+Module11=|relative|..\SecSettings
+Module12=|relative|..\SecTemplates
+Module13=|relative|..\TemplateCards
+Module14=|relative|..\TemplateLibrary
+Module15=|relative|..\Theme
+Module16=|relative|..\UIKit
 Module1=|relative|..\B4XMainPage
-Module2=|relative|..\BaseDados
-Module3=|relative|..\Biblioteca
-Module4=|relative|..\Lote
-Module5=|relative|..\Motor
-Module6=|relative|..\SecDefinicoes
-Module7=|relative|..\SecHistorico
-Module8=|relative|..\SecInicio
-Module9=|relative|..\SecLote
-NumberOfFiles=20
+Module2=|relative|..\Batch
+Module3=|relative|..\Database
+Module4=|relative|..\Engine
+Module5=|relative|..\Lang
+Module6=|relative|..\SecAbout
+Module7=|relative|..\SecBatch
+Module8=|relative|..\SecEditor
+Module9=|relative|..\SecHistory
+NumberOfFiles=22
 NumberOfLibraries=4
-NumberOfModules=13
+NumberOfModules=16
 Version=10.6
 @EndOfDesignText@
 #Region  Project Attributes 
 	#ApplicationLabel: LoteDoc
-	#VersionCode: 4
-	#VersionName: 0.3.0
+	#VersionCode: 5
+	#VersionName: 0.4.0
 	'SupportedOrientations possible values: unspecified, landscape or portrait.
 	#SupportedOrientations: portrait
 	#EdgeToEdgeOldDevices: True

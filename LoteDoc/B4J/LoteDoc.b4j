@@ -1,18 +1,20 @@
 ﻿AppType=JavaFX
 Build1=Default,mz.lotedoc.desktop
-File10=ic_historico.png
-File11=ic_inicio.png
-File12=ic_lixo.png
-File13=ic_lote.png
-File14=ic_menu.png
-File15=ic_modelos.png
-File16=ic_rascunhos.png
-File17=icones.png
-File18=lotedoc.css
-File19=lotedoc.png
+File10=lang_pt.txt
+File11=lotedoc.css
+File12=lotedoc.png
+File13=MainPage.bjl
+File14=mencao_honrosa.pptx
+File15=thumb_carta_convite.png
+File16=thumb_certificado_formacao.png
+File17=thumb_certificado_orador.png
+File18=thumb_certificado_participacao.png
+File19=thumb_comunicado.png
 File1=carta_convite.docx
-File20=MainPage.bjl
-File21=mencao_honrosa.pptx
+File20=thumb_convite_cerimonia.png
+File21=thumb_cracha_participante.png
+File22=thumb_declaracao_presenca.png
+File23=thumb_mencao_honrosa.png
 File2=certificado_formacao.html
 File3=certificado_orador.pptx
 File4=certificado_participacao.pptx
@@ -20,7 +22,7 @@ File5=comunicado.docx
 File6=convite_cerimonia.html
 File7=cracha_participante.html
 File8=declaracao_presenca.docx
-File9=ic_definicoes.png
+File9=icons.png
 FileGroup10=New Group
 FileGroup11=New Group
 FileGroup12=New Group
@@ -34,6 +36,8 @@ FileGroup19=New Group
 FileGroup1=New Group
 FileGroup20=New Group
 FileGroup21=New Group
+FileGroup22=New Group
+FileGroup23=New Group
 FileGroup2=New Group
 FileGroup3=New Group
 FileGroup4=New Group
@@ -48,23 +52,26 @@ Library2=jfx
 Library3=b4xpages
 Library4=jsql
 Library5=javaobject
-Module10=|relative|..\SecLote
-Module11=|relative|..\SecModelos
-Module12=|relative|..\SecSobre
-Module13=|relative|..\Tema
-Module14=|relative|..\UIKit
+Module10=|relative|..\SecHistory
+Module11=|relative|..\SecHome
+Module12=|relative|..\SecSettings
+Module13=|relative|..\SecTemplates
+Module14=|relative|..\TemplateCards
+Module15=|relative|..\TemplateLibrary
+Module16=|relative|..\Theme
+Module17=|relative|..\UIKit
 Module1=|relative|..\B4XMainPage
-Module2=|relative|..\BaseDados
-Module3=|relative|..\Biblioteca
-Module4=|relative|..\JanelaPC
-Module5=|relative|..\Lote
-Module6=|relative|..\Motor
-Module7=|relative|..\SecDefinicoes
-Module8=|relative|..\SecHistorico
-Module9=|relative|..\SecInicio
-NumberOfFiles=21
+Module2=|relative|..\Batch
+Module3=|relative|..\Database
+Module4=|relative|..\DesktopWindow
+Module5=|relative|..\Engine
+Module6=|relative|..\Lang
+Module7=|relative|..\SecAbout
+Module8=|relative|..\SecBatch
+Module9=|relative|..\SecEditor
+NumberOfFiles=23
 NumberOfLibraries=5
-NumberOfModules=14
+NumberOfModules=17
 Version=10.7
 @EndOfDesignText@
 #Region Project Attributes 
@@ -72,7 +79,7 @@ Version=10.7
 	#MainFormHeight: 800
 #End Region
 
-'Controlador do SQLite, incluído na instalação do B4J
+'SQLite driver, included with B4J
 #AdditionalJar: sqlite-jdbc-3.7.2
 
 Sub Process_Globals
@@ -82,7 +89,7 @@ End Sub
 
 Sub AppStart (Form1 As Form, Args() As String)
 	MainForm = Form1
-	'Janela sem a moldura do Windows; os botões são criados em B4XMainPage
+	'Window without the Windows frame; its buttons are created in B4XMainPage
 	MainForm.SetFormStyle("TRANSPARENT")
 	MainForm.Title = "LoteDoc"
 	MainForm.Icon = fx.LoadImage(File.DirAssets, "lotedoc.png")

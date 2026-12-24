@@ -1,0 +1,235 @@
+﻿B4A=true
+Group=Default Group
+ModulesStructureVersion=1
+Type=StaticCode
+Version=9.85
+@EndOfDesignText@
+'SQLite access. No other module talks to the database.
+Sub Process_Globals
+	Private db As SQL
+	Private IsOpen As Boolean
+	Private Folder As String
+	Private Const DB_NAME As String = "lotedoc.db"
+	Private Const SCHEMA_VERSION As Int = 1
+End Sub
+
+Public Sub Open
+	If IsOpen Then Return
+	Folder = ChooseFolder
+	#If B4J
+	db.InitializeSQLite(Folder, DB_NAME, True)
+	#Else
+	db.Initialize(Folder, DB_NAME, True)
+	#End If
+	IsOpen = True
+	UpdateSchema
+End Sub
+
+'On the PC, data stays beside the program (portable version).
+'If that folder is read-only, the user's data folder is used.
+Private Sub ChooseFolder As String
+	Dim p As String
+	#If B4J
+	Try
+		File.MakeDir(File.DirApp, "Data")
+		p = File.Combine(File.DirApp, "Data")
+		File.WriteString(p, "write_test.tmp", "ok")
+		File.Delete(p, "write_test.tmp")
+	Catch
+		Log(LastException)
+		p = File.DirData("LoteDoc")
+	End Try
+	#Else
+	p = File.DirInternal
+	#End If
+	Return p
+End Sub
+
+'One block per schema version. Never change a published block: add another.
+Private Sub UpdateSchema
+	Dim current As Int = Count("PRAGMA user_version")
+	If current >= SCHEMA_VERSION Then Return
+	If current < 1 Then CreateSchema1
+	db.ExecNonQuery("PRAGMA user_version = " & SCHEMA_VERSION)
+End Sub
+
+Private Sub CreateSchema1
+	'original_size: file size when installed, to know whether an included template was edited
+	db.ExecNonQuery($"CREATE TABLE IF NOT EXISTS templates (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL,
+		format TEXT NOT NULL,
+		category TEXT NOT NULL,
+		file_name TEXT NOT NULL,
+		included INTEGER NOT NULL DEFAULT 0,
+		original_size INTEGER NOT NULL DEFAULT 0,
+		favourite INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL,
+		deleted_at INTEGER)"$)
+	'status: draft or generated
+	db.ExecNonQuery($"CREATE TABLE IF NOT EXISTS batches (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL,
+		status TEXT NOT NULL DEFAULT 'draft',
+		template_id INTEGER,
+		template_file TEXT,
+		folder TEXT,
+		total INTEGER NOT NULL DEFAULT 0,
+		options TEXT,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		deleted_at INTEGER)"$)
+	'data: the values used in the document, as JSON
+	db.ExecNonQuery($"CREATE TABLE IF NOT EXISTS participants (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		batch_id INTEGER NOT NULL,
+		position INTEGER NOT NULL,
+		selected INTEGER NOT NULL DEFAULT 1,
+		number TEXT,
+		data TEXT NOT NULL)"$)
+	db.ExecNonQuery("CREATE INDEX IF NOT EXISTS ix_participants_batch ON participants (batch_id, position)")
+	db.ExecNonQuery("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
+End Sub
+
+Private Sub Count (Query As String) As Int
+	Dim r As String = db.ExecQuerySingleResult(Query)
+	Return r
+End Sub
+
+Public Sub CountTemplates As Int
+	Return Count("SELECT COUNT(*) FROM templates WHERE deleted_at IS NULL")
+End Sub
+
+Public Sub CountDrafts As Int
+	Return Count("SELECT COUNT(*) FROM batches WHERE deleted_at IS NULL AND status = 'draft'")
+End Sub
+
+Public Sub CountHistory As Int
+	Return Count("SELECT COUNT(*) FROM batches WHERE deleted_at IS NULL AND status <> 'draft'")
+End Sub
+
+Public Sub CountTrash As Int
+	Return Count("SELECT (SELECT COUNT(*) FROM batches WHERE deleted_at IS NOT NULL) + (SELECT COUNT(*) FROM templates WHERE deleted_at IS NOT NULL)")
+End Sub
+
+Public Sub DataFolder As String
+	Return Folder
+End Sub
+
+#Region Settings
+Public Sub GetSetting (Key As String, DefaultValue As String) As String
+	Dim r As String = DefaultValue
+	Dim rs As ResultSet = db.ExecQuery2("SELECT value FROM settings WHERE key = ?", Array As String(Key))
+	If rs.NextRow Then r = rs.GetString("value")
+	rs.Close
+	Return r
+End Sub
+
+Public Sub SaveSetting (Key As String, Value As String)
+	db.ExecNonQuery2("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", Array(Key, Value))
+End Sub
+#End Region
+
+#Region Templates
+Public Sub InsertTemplate (Name As String, Format As String, Category As String, FileName As String, OriginalSize As Long) As Int
+	Dim included As Int = 0
+	If OriginalSize > 0 Then included = 1
+	db.ExecNonQuery2("INSERT INTO templates (name, format, category, file_name, included, original_size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", _
+		Array(Name, Format, Category, FileName, included, OriginalSize, DateTime.Now))
+	Return Count("SELECT MAX(id) FROM templates")
+End Sub
+
+'Format can be empty, to list them all.
+Public Sub ListTemplates (Format As String, Limit As Int) As List
+	Dim result As List
+	result.Initialize
+	Dim rs As ResultSet = db.ExecQuery2("SELECT * FROM templates WHERE deleted_at IS NULL AND (? = '' OR format = ?) ORDER BY favourite DESC, included, id DESC LIMIT " & Limit, Array As String(Format, Format))
+	Do While rs.NextRow
+		result.Add(ReadTemplate(rs))
+	Loop
+	rs.Close
+	Return result
+End Sub
+
+'Returns a Map that is not initialized if the template does not exist.
+Public Sub GetTemplate (Id As Int) As Map
+	Dim m As Map
+	Dim rs As ResultSet = db.ExecQuery("SELECT * FROM templates WHERE deleted_at IS NULL AND id = " & Id)
+	If rs.NextRow Then m = ReadTemplate(rs)
+	rs.Close
+	Return m
+End Sub
+
+Private Sub ReadTemplate (rs As ResultSet) As Map
+	Dim m As Map
+	m.Initialize
+	m.Put("id", rs.GetInt("id"))
+	m.Put("name", rs.GetString("name"))
+	m.Put("format", rs.GetString("format"))
+	m.Put("category", rs.GetString("category"))
+	m.Put("file_name", rs.GetString("file_name"))
+	m.Put("included", rs.GetInt("included"))
+	m.Put("original_size", rs.GetLong("original_size"))
+	m.Put("favourite", rs.GetInt("favourite"))
+	Return m
+End Sub
+
+Public Sub ToggleFavourite (Id As Int)
+	db.ExecNonQuery("UPDATE templates SET favourite = 1 - favourite WHERE id = " & Id)
+End Sub
+
+'Goes to the recycle bin; the file is only deleted when the bin is emptied.
+Public Sub DeleteTemplate (Id As Int)
+	db.ExecNonQuery2("UPDATE templates SET deleted_at = ? WHERE id = ?", Array(DateTime.Now, Id))
+End Sub
+#End Region
+
+#Region Batches
+'People: list of Map with number (String) and data (JSON).
+Public Sub InsertBatch (Name As String, TemplateId As Int, TemplateFile As String, OutputFolder As String, People As List)
+	db.BeginTransaction
+	Try
+		db.ExecNonQuery2("INSERT INTO batches (name, status, template_id, template_file, folder, total, created_at, updated_at) VALUES (?, 'generated', ?, ?, ?, ?, ?, ?)", _
+			Array(Name, TemplateId, TemplateFile, OutputFolder, People.Size, DateTime.Now, DateTime.Now))
+		Dim id As Int = Count("SELECT MAX(id) FROM batches")
+		For i = 0 To People.Size - 1
+			Dim p As Map = People.Get(i)
+			db.ExecNonQuery2("INSERT INTO participants (batch_id, position, number, data) VALUES (?, ?, ?, ?)", Array(id, i, p.Get("number"), p.Get("data")))
+		Next
+		db.TransactionSuccessful
+	Catch
+		Log(LastException)
+		#If B4J
+		db.Rollback
+		#End If
+	End Try
+	#If B4A
+	db.EndTransaction
+	#End If
+End Sub
+
+'List of Map: id, name, file_name, folder, total and created_at.
+Public Sub ListBatches (Limit As Int) As List
+	Dim result As List
+	result.Initialize
+	Dim rs As ResultSet = db.ExecQuery("SELECT * FROM batches WHERE deleted_at IS NULL AND status <> 'draft' ORDER BY id DESC LIMIT " & Limit)
+	Do While rs.NextRow
+		Dim m As Map
+		m.Initialize
+		m.Put("id", rs.GetInt("id"))
+		m.Put("name", rs.GetString("name"))
+		m.Put("file_name", rs.GetString("template_file"))
+		m.Put("folder", rs.GetString("folder"))
+		m.Put("total", rs.GetInt("total"))
+		m.Put("created_at", rs.GetLong("created_at"))
+		result.Add(m)
+	Loop
+	rs.Close
+	Return result
+End Sub
+
+'Goes to the recycle bin; the generated documents are not deleted.
+Public Sub DeleteBatch (Id As Int)
+	db.ExecNonQuery2("UPDATE batches SET deleted_at = ? WHERE id = ?", Array(DateTime.Now, Id))
+End Sub
+#End Region

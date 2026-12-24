@@ -1,4 +1,4 @@
-/* Só no PC. Não definir -fx-background aqui: isso muda a cor dos textos. */
+/* PC only. Do not set -fx-background here: it changes the colour of the texts. */
 .scroll-pane { -fx-background-color: transparent; -fx-padding: 0; -fx-background-insets: 0; }
 .scroll-pane > .viewport { -fx-background-color: transparent; }
 .scroll-pane > .corner { -fx-background-color: transparent; }
@@ -6,5 +6,11 @@
 .scroll-bar .track, .scroll-bar .track-background { -fx-background-color: transparent; }
 .scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-background-color: transparent; -fx-padding: 0 5 0 5; }
 .scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-shape: ""; -fx-padding: 0; }
-.scroll-bar .thumb { -fx-background-color: #9DBFBB; -fx-background-insets: 0; -fx-background-radius: 5; }
-.scroll-bar .thumb:hover { -fx-background-color: #0E6B62; }
+.scroll-bar .thumb { -fx-background-color: rgba(128,128,144,0.45); -fx-background-insets: 0; -fx-background-radius: 5; }
+.scroll-bar .thumb:hover { -fx-background-color: rgba(128,128,144,0.8); }
+.text-area .content { -fx-background-color: transparent; }
+.drop-zone, .drop-zone-dark { -fx-border-style: segments(7, 6) line-cap round; -fx-border-width: 1.5; -fx-border-radius: 14; -fx-background-radius: 14; }
+.drop-zone { -fx-background-color: #F6F6FA; -fx-border-color: #B9B9C6; }
+.drop-zone:hover { -fx-background-color: #FFF4F1; -fx-border-color: #DE3A1F; }
+.drop-zone-dark { -fx-background-color: #24272D; -fx-border-color: #5A5E69; }
+.drop-zone-dark:hover { -fx-background-color: #2F2523; -fx-border-color: #FF8A6B; }
