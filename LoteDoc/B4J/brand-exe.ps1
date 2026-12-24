@@ -1,4 +1,4 @@
-﻿# Gives the packaged program the LoteDoc icon and name, then makes the ZIP for GitHub.
+﻿# Gives the packaged program the LoteDoc icon and name, then makes the files for GitHub: a ZIP and a single LoteDoc.exe.
 # B4J's packager puts them only on build\LoteDoc.exe, which starts build\bin\LoteDoc.exe and ends.
 # The second file stays open and is a copy of javaw.exe, so Windows showed the Java icon and "OpenJDK Platform binary".
 # B4J runs this by itself after Project > Build Standalone Package (see #CustomBuildAction in LoteDoc.b4j).
@@ -132,5 +132,22 @@ try {
     Write-Output "Ready to publish: $zip"
 } catch {
     Write-Output "ZIP NOT made: $_"
+    exit 1
+}
+
+# LoteDoc.exe, the program in a single file (see portable.cs). The C# compiler is part of Windows.
+try {
+    $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+    $out = Join-Path $PSScriptRoot 'Objects\LoteDoc.exe'
+    $code = Join-Path $PSScriptRoot 'Objects\portable.cs'
+    if (Test-Path $out) { Remove-Item $out }
+    $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'portable.cs')).Replace('"0.0.0"', '"' + $version + '"')
+    [IO.File]::WriteAllText($code, $text, [Text.Encoding]::UTF8)
+    & $csc /nologo /target:winexe /optimize "/out:$out" "/win32icon:$ico" "/resource:$zip,app.zip" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll $code
+    if (-not (Test-Path $out)) { throw 'the compiler gave no file' }
+    Remove-Item $code
+    Write-Output "Ready to publish: $out"
+} catch {
+    Write-Output "LoteDoc.exe NOT made: $_"
     exit 1
 }

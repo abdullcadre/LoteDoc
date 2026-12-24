@@ -14,7 +14,7 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
 > **Project status: in development, version 0.9.2.**
-> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. **[Download the latest version for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest)**: extract the whole folder and open `LoteDoc.exe`.
+> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. **[Download LoteDoc.exe for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.exe)** and open it. There is nothing to install.
 
 ![Home screen](docs/images/home.png)
 
@@ -273,7 +273,8 @@ LoteDoc/
 │   ├── UpdateCheck.bas       Windows only: asks GitHub for the latest version
 │   ├── DesktopWindow.bas     Windows only: custom window, drag and drop
 │   ├── B4J/LoteDoc.b4j       Windows project
-│   ├── B4J/brand-exe.ps1     Icon and name of the packaged program
+│   ├── B4J/brand-exe.ps1     After the build: icon, ZIP and single LoteDoc.exe
+│   ├── B4J/portable.cs       Source of the single LoteDoc.exe
 │   ├── B4A/LoteDoc.b4a       Android project
 │   ├── B4i/                  Created by the B4XPages template, not used
 │   └── Shared Files/         Images shared by both apps
@@ -302,11 +303,15 @@ The release builds are made as follows:
 **Publishing a version on GitHub.**
 
 1. Change `APP_VERSION` in `Theme.bas`, for example to `1.0.0`, then commit and push.
-2. Build the package. The same script then creates `LoteDoc/B4J/Objects/LoteDoc-1.0.0-windows.zip`, without the `bin/Data` folder, so that your own data is not published.
+2. Build the package. The same script then creates two files in `LoteDoc/B4J/Objects`, without your own data: `LoteDoc.exe`, the whole program in one file, and `LoteDoc-1.0.0-windows.zip`, the same program as a folder.
 3. On GitHub, open *Releases > Draft a new release*. Create the tag `v1.0.0`, with the same number as `APP_VERSION`.
-4. Attach the ZIP, leave *Set as a pre-release* unticked and publish.
+4. Attach `LoteDoc.exe` and the ZIP, wait for both to finish uploading, leave *Set as a pre-release* unticked and publish.
 
-The app compares its own `APP_VERSION` with the tag of the latest release. The repository must be public, because the app does not sign in. To update, close LoteDoc and extract the new ZIP over the same folder; the `bin/Data` folder, with the batches and templates, is kept.
+GitHub always adds *Source code* by itself; the program is only there if you attach it. Keep the name `LoteDoc.exe`, because the download link at the top of this page uses it.
+
+The first time it opens, `LoteDoc.exe` puts the program in a folder called `LoteDoc Portable` beside itself. The batches and templates stay there, so move or copy the two together. To update, close LoteDoc and open the new `LoteDoc.exe` in the same place.
+
+The app compares its own `APP_VERSION` with the tag of the latest release. The repository must be public, because the app does not sign in. To update the ZIP version, close LoteDoc and extract the new ZIP over the same folder; the `bin/Data` folder, with the batches and templates, is kept.
 
 **Android (APK).** Open `LoteDoc/B4A/LoteDoc.b4a` in B4A, select *Release*, and compile with the project's signing key.
 
