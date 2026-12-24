@@ -14,7 +14,7 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
 > **Project status: in development, version 0.9.2.**
-> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. There is no installable version yet.
+> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. **[Download the latest version for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest)**: extract the whole folder and open `LoteDoc.exe`.
 
 ![Home screen](docs/images/home.png)
 
@@ -295,7 +295,7 @@ The code is in English. Portuguese interface texts are in `Shared Files/lang_pt.
 
 **Run from source.** Open `LoteDoc/B4J/LoteDoc.b4j` in B4J and press *Run*. It needs the `jSQL` and `JavaObject` libraries and the SQLite JDBC driver, which come with B4J. During development the database is created in `LoteDoc/B4J/Objects/Data/`, and the finished documents go to `Documents` inside it unless you choose another folder.
 
-The release builds are planned as follows:
+The release builds are made as follows:
 
 **Windows (EXE).** In B4J, use *Project > Build Standalone Package*. This bundles the Java runtime, so users do not need to install Java. The result is in `LoteDoc/B4J/Objects/temp/build`: the whole folder is the program, not only `LoteDoc.exe`. After the build, B4J runs [`brand-exe.ps1`](LoteDoc/B4J/brand-exe.ps1), which puts the LoteDoc icon, name and version in `bin/LoteDoc.exe`; without it Windows would show that program as Java.
 
@@ -333,7 +333,7 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [ ] 1.0: repeated names and PNG images on Windows
 - [ ] 1.1: delivery list and more printing options
 - [ ] 1.2: PIN and backups
-- [ ] Portable Windows EXE
+- [x] Portable Windows EXE (0.9.2)
 - [ ] Android APK
 - [ ] Google Play release
 
