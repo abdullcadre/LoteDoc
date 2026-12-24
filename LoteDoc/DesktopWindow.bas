@@ -17,6 +17,7 @@ Public Sub Initialize (MainForm As Form, Page As Object)
 	MainForm.Stylesheets.Add(File.GetUri(File.DirAssets, "lotedoc.css"))
 	native = Me
 	native.RunMethod("setup", Array(MainForm))
+	native.RunMethod("setIcons", Array(File.GetUri(File.DirAssets, "lotedoc.png")))
 End Sub
 
 'Lets the user move the window from this area. Double click maximizes.
@@ -134,6 +135,17 @@ public void setup(Object form) {
 		e.consume();
 		ba.raiseEventFromUI(this, "window_drop", sb.toString());
 	});
+}
+
+//One picture for each size that Windows uses: title, taskbar and Alt+Tab. In the finished program the window
+//belongs to a copy of java.exe, which has no icon of its own, so the taskbar depends on this.
+public void setIcons(String address) {
+	java.util.List<javafx.scene.image.Image> icons = new java.util.ArrayList<javafx.scene.image.Image>();
+	for (int side : new int[] { 16, 24, 32, 48, 64, 128, 192 }) {
+		javafx.scene.image.Image i = new javafx.scene.image.Image(address, side, side, true, true);
+		if (!i.isError()) icons.add(i);
+	}
+	if (!icons.isEmpty()) stage.getIcons().setAll(icons);
 }
 
 public void blur(java.util.List<?> views, boolean active) {

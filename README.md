@@ -13,7 +13,7 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.9.0.**
+> **Project status: in development, version 0.9.1.**
 > Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. There is no installable version yet.
 
 ![Home screen](docs/images/home.png)
@@ -301,11 +301,11 @@ The release builds are planned as follows:
 **Publishing a version on GitHub.**
 
 1. Change `APP_VERSION` in `Theme.bas`, for example to `1.0.0`, then commit and push.
-2. Build the package and compress the contents of the `build` folder as `LoteDoc-1.0.0-windows.zip`. Do this before opening the program there, or delete its `Data` folder first, so that your own data is not published.
+2. Build the package and compress the contents of the `build` folder as `LoteDoc-1.0.0-windows.zip`. Do this before opening the program there, or delete its `bin/Data` folder first, so that your own data is not published.
 3. On GitHub, open *Releases > Draft a new release*. Create the tag `v1.0.0`, with the same number as `APP_VERSION`.
 4. Attach the ZIP, leave *Set as a pre-release* unticked and publish.
 
-The app compares its own `APP_VERSION` with the tag of the latest release. The repository must be public, because the app does not sign in. To update, close LoteDoc and extract the new ZIP over the same folder; the `Data` folder is kept.
+The app compares its own `APP_VERSION` with the tag of the latest release. The repository must be public, because the app does not sign in. To update, close LoteDoc and extract the new ZIP over the same folder; the `bin/Data` folder, with the batches and templates, is kept.
 
 **Android (APK).** Open `LoteDoc/B4A/LoteDoc.b4a` in B4A, select *Release*, and compile with the project's signing key.
 

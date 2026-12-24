@@ -6,7 +6,7 @@ Version=9.85
 @EndOfDesignText@
 'Colours, icon positions and fixed data. Change them here and the whole app follows.
 Sub Process_Globals
-	Public Const APP_VERSION As String = "0.9.0"
+	Public Const APP_VERSION As String = "0.9.1"
 
 	'Set by Apply; different in the light and dark themes
 	Public Dark As Boolean
