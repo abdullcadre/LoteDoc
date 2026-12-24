@@ -22,7 +22,9 @@ End Sub
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim margin As Int = page.ContentMargin
 	Dim usable As Int = Width - 2 * margin
-	table.EmptyText = Lang.T("The recycle bin is empty.")
+	table.SetEmpty(Theme.IC_TRASH, Lang.T("The recycle bin is empty"), Lang.T("Deleted templates and batches come here, and you can restore them."))
+	table.AddFilterEmpty("template", Theme.IC_TEMPLATES, Lang.T("No deleted templates"), Lang.T("There are only batches in the recycle bin."))
+	table.AddFilterEmpty("batch", Theme.IC_BATCH, Lang.T("No deleted batches"), Lang.T("There are only templates in the recycle bin."))
 	table.Columns.Clear
 	table.Columns.Add(Array As String(Lang.T("Name"), 50))
 	table.Columns.Add(Array As String(Lang.T("Type"), 24))

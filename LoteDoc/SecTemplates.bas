@@ -32,7 +32,6 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Host.AddView(kit.CreateButton(page, "Choose_File", "import", Lang.T("Import template"), Theme.IC_UPLOAD, "primary", 176dip, 40dip), margin + usable - 280dip, 0, 176dip, 40dip)
 
 	table.AsCards = (view = "grid")
-	table.EmptyText = Lang.T("There are no templates of this type yet.")
 	table.Columns.Clear
 	table.Columns.Add(Array As String(Lang.T("Name"), 56))
 	table.Columns.Add(Array As String(Lang.T("Type"), 24))
@@ -50,6 +49,10 @@ End Sub
 
 'Also used by the window that chooses a template for the batch.
 Public Sub FillFilters (List1 As DataList)
+	List1.SetEmpty(Theme.IC_TEMPLATES, Lang.T("No templates"), Lang.T("Import a PowerPoint, Word or HTML file with fields such as {{nome}}."))
+	List1.SetEmptyButton(page, "Choose_File", "import", Lang.T("Import template"), Theme.IC_UPLOAD)
+	List1.AddFilterEmpty("star", Theme.IC_STAR, Lang.T("No favourites yet"), Lang.T("Click the star of a template to find it here."))
+	List1.AddFilterEmpty("mine", Theme.IC_TEMPLATES, Lang.T("No templates of yours yet"), Lang.T("The templates you import or duplicate appear here."))
 	List1.Filters.Clear
 	List1.Filters.Add(Array As String("", Lang.T("All")))
 	List1.Filters.Add(Array As String("star", Lang.T("Favourites")))

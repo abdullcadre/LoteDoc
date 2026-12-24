@@ -48,6 +48,13 @@ Public Sub CreateLabel (Text As String, Size As Float, Color As Int, Bold As Boo
 		x.Font = xui.CreateDefaultFont(Size)
 	End If
 	x.SetTextAlignment(AlignV, AlignH)
+	#If B4J
+	'So every line is centred, not only the block of text
+	If AlignH = "CENTER" Then
+		Dim jo As JavaObject = x
+		jo.RunMethod("setTextAlignment", Array("CENTER"))
+	End If
+	#End If
 	Return x
 End Sub
 
@@ -100,6 +107,91 @@ Public Sub AddPicture (Parent As B4XView, FileName As String, Folder As String, 
 	Dim w As Int = bmp.Width * scale
 	Dim h As Int = bmp.Height * scale
 	Parent.AddView(ShowBitmap(bmp), Left + (Width - w) / 2, Top + (Height - h) / 2, w, h)
+End Sub
+#End Region
+
+#Region Empty states
+'What to show where there is nothing: picture, title, explanation and what to do next.
+'Buttons is a list of Array As Object(target, action, value, text, icon, style).
+Public Sub AddEmptyState (Parent As B4XView, Width As Int, Height As Int, Icon As Int, Title As String, Text As String, Buttons As List)
+	Dim small As Boolean = (Height < 330dip)
+	Dim pictureHeight As Int = 186dip
+	If small Then pictureHeight = 122dip
+	Dim total As Int = pictureHeight + 84dip
+	If Buttons.Size > 0 Then total = total + 54dip
+	Dim content As B4XView = CreatePanel(Theme.CLEAR)
+	Dim middle As Int = Width / 2
+	Dim top As Int = Max(0, (Height - total) / 2)
+	Dim centre As Int = top + pictureHeight / 2
+
+	'Rings that fade away from the centre
+	Dim rings() As Int = Array As Int(48dip, 82dip, 116dip, 152dip, 190dip)
+	Dim strength() As Double = Array As Double(1, 0.85, 0.65, 0.45, 0.28)
+	Dim last As Int = rings.Length - 1
+	If small Then last = 1
+	For i = last To 0 Step -1
+		Dim r As Int = rings(i)
+		content.AddView(CreateCard(Theme.CLEAR, Blend(Theme.Line, Theme.Surface, strength(i)), r), middle - r, centre - r, 2 * r, 2 * r)
+	Next
+
+	If small = False And Width >= 400dip Then
+		AddFloating(content, CreateIcon(Theme.IC_FOLDER, Theme.ROW_GREY, 16dip), 16dip, middle - 148dip, centre - 46dip, 32dip)
+		AddFloating(content, CreateIcon(Theme.IC_PRINT, Theme.ROW_GREY, 16dip), 16dip, middle - 142dip, centre + 54dip, 32dip)
+		AddFloating(content, CreateIcon(Theme.IC_STAR, Theme.ROW_GREY, 16dip), 16dip, middle + 148dip, centre - 34dip, 32dip)
+		AddFloating(content, CreateIcon(Theme.IC_MAIL, Theme.ROW_GREY, 16dip), 16dip, middle + 142dip, centre + 48dip, 32dip)
+	End If
+	AddFloating(content, CreateFormatIcon("DOCX", 22dip), 22dip, middle - 48dip, centre - 66dip, 40dip)
+	AddFloating(content, CreateFormatIcon("XLSX", 22dip), 22dip, middle + 76dip, centre - 30dip, 40dip)
+	AddFloating(content, CreateFormatIcon("PPTX", 22dip), 22dip, middle - 76dip, centre + 32dip, 40dip)
+
+	Dim main As B4XView = CreateCard(Theme.PRIMARY, Theme.PRIMARY, 16dip)
+	content.AddView(main, middle - 29dip, centre - 29dip, 58dip, 58dip)
+	main.AddView(CreateIcon(Icon, Theme.ROW_WHITE, 28dip), 15dip, 15dip, 28dip, 28dip)
+
+	Dim textWidth As Int = Min(400dip, Width - 32dip)
+	Dim y As Int = top + pictureHeight
+	content.AddView(CreateLabel(Title, 17, Theme.TextMain, True, "CENTER", "CENTER"), 16dip, y, Width - 32dip, 28dip)
+	content.AddView(CreateLabel(Text, 14, Theme.TextMuted, False, "TOP", "CENTER"), middle - textWidth / 2, y + 32dip, textWidth, 44dip)
+
+	Dim rowWidth As Int = 0
+	For i = 0 To Buttons.Size - 1
+		Dim item() As Object = Buttons.Get(i)
+		rowWidth = rowWidth + ButtonWidth(item(3), item(4))
+		If i > 0 Then rowWidth = rowWidth + 10dip
+	Next
+	Dim x As Int = middle - rowWidth / 2
+	For i = 0 To Buttons.Size - 1
+		Dim item() As Object = Buttons.Get(i)
+		Dim w As Int = ButtonWidth(item(3), item(4))
+		content.AddView(CreateButton(item(0), item(1), item(2), item(3), item(4), item(5), w, 42dip), x, y + 90dip, w, 42dip)
+		x = x + w + 10dip
+	Next
+	'The scroll area also cuts the rings at the edges
+	Parent.AddView(CreateScroll(content, Width, Max(Height, total)), 0, 0, Width, Height)
+End Sub
+
+Private Sub AddFloating (Parent As B4XView, Icon As B4XView, IconSide As Int, CentreX As Int, CentreY As Int, Side As Int)
+	Dim tile As B4XView = CreateCard(Theme.SurfaceSoft, Theme.Surface, 10dip)
+	Parent.AddView(tile, CentreX - Side / 2, CentreY - Side / 2, Side, Side)
+	tile.AddView(Icon, (Side - IconSide) / 2, (Side - IconSide) / 2, IconSide, IconSide)
+End Sub
+
+Private Sub ButtonWidth (Text As String, Icon As Int) As Int
+	Dim w As Int = 44dip + Text.Length * 7.8dip
+	If Icon >= 0 Then w = w + 26dip
+	Return w
+End Sub
+
+'Part 1 gives Front, part 0 gives Back.
+Private Sub Blend (Front As Int, Back As Int, Part As Double) As Int
+	Dim result(3) As Int
+	For i = 0 To 2
+		Dim move As Int = 16 - i * 8
+		Dim a As Int = Bit.And(Bit.UnsignedShiftRight(Front, move), 255)
+		Dim b As Int = Bit.And(Bit.UnsignedShiftRight(Back, move), 255)
+		result(i) = b + (a - b) * Part
+	Next
+	Return xui.Color_RGB(result(0), result(1), result(2))
 End Sub
 #End Region
 

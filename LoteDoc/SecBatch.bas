@@ -20,6 +20,7 @@ Sub Class_Globals
 	Private lblExample As B4XView
 	Private people As DataList
 	Private picker As DataList
+	Private pnlPicker As B4XView
 	Private templates As SecTemplates
 	Private Draft As Map
 	Private DraftIndex As Int
@@ -41,6 +42,7 @@ Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage, NewBatch As Batch, m
 	picker.UseCards(mCards)
 	picker.AsCards = True
 	picker.CanPick = False
+	picker.InWindow = True
 	#If B4J
 	pdf.Initialize(Me)
 	#End If
@@ -348,7 +350,14 @@ Private Sub Pick_Template (Value As Object)
 	picker.ResetView
 	templates.FillFilters(picker)
 	picker.SetItems(templates.TemplateItems(picker))
-	picker.Draw(box, 24dip, 58dip, width - 40dip, height - 70dip, 0, 0, False)
+	pnlPicker = kit.CreatePanel(Theme.CLEAR)
+	box.AddView(pnlPicker, 24dip, 58dip, width - 40dip, height - 70dip)
+	List_Redraw("")
+End Sub
+
+Private Sub List_Redraw (Value As Object)
+	pnlPicker.RemoveAllViews
+	picker.Draw(pnlPicker, 0, 0, pnlPicker.Width, pnlPicker.Height, 0, 0, False)
 End Sub
 
 Private Sub Edit_Template (Id As Object)
@@ -379,7 +388,11 @@ Private Sub FillPeople
 	Dim second As String = mBatch.ColumnOf("curso")
 	If second = "" And mBatch.Headings.IndexOf("curso") >= 0 Then second = "curso"
 	If second = "" And mBatch.Headings.Size > 1 Then second = mBatch.Headings.Get(1)
-	people.EmptyText = Lang.T("The list has no participants.")
+	people.SetEmpty(Theme.IC_ADD_PERSON, Lang.T("No participants"), Lang.T("Add people one by one, or choose another Excel list in the Files step."))
+	people.SetEmptyButton(Me, "Add_Person", "", Lang.T("Add"), Theme.IC_ADD_PERSON)
+	people.AddFilterEmpty("on", Theme.IC_CHECKED, Lang.T("Nobody ticked"), Lang.T("Tick the people who will receive a document."))
+	people.AddFilterEmpty("off", Theme.IC_OK, Lang.T("Everyone is ticked"), Lang.T("All the people on the list will receive a document."))
+	people.AddFilterEmpty("missing", Theme.IC_OK, Lang.T("No missing data"), Lang.T("Everyone has the data that the template needs."))
 	people.Columns.Clear
 	people.Columns.Add(Array As String(mBatch.TitleOf(first), 44))
 	people.Columns.Add(Array As String(mBatch.TitleOf(second), 30))

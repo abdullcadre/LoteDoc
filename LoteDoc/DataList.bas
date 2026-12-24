@@ -11,6 +11,7 @@ Version=9.85
 '  List_Link(key)              click on the link column
 '  List_Action(action)         action over the ticked rows (see PickedKeys)
 '  List_Changed("")            the ticked rows changed
+'  List_Redraw("")             only with InWindow: draw the list again
 Sub Class_Globals
 	Private kit As UIKit
 	Private page As B4XMainPage
@@ -34,7 +35,16 @@ Sub Class_Globals
 	Public Buttons As List
 	'Array As String(action, text, icon)
 	Public Actions As List
-	Public EmptyText As String
+	'True when the list is in a dialog, which the page does not redraw
+	Public InWindow As Boolean
+	'What appears when there is nothing: see SetEmpty, SetEmptyButton and AddFilterEmpty
+	Private EmptyIcon As Int
+	Private EmptyTitle As String
+	Private EmptyText As String
+	Private EmptyButtons As List
+	Private FilterEmpty As Map
+	Private HeadHeight As Int
+	Private AreaHeight As Int
 	'Number of the column that is a link, or -1
 	Public LinkColumn As Int = -1
 	'True: a click on the row ticks it instead of opening it
@@ -57,11 +67,94 @@ Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage, Target As Object)
 	Filters.Initialize
 	Buttons.Initialize
 	Actions.Initialize
+	EmptyButtons.Initialize
+	FilterEmpty.Initialize
 End Sub
 
 Public Sub UseCards (mCards As TemplateCards)
 	cards = mCards
 End Sub
+
+#Region Empty states
+'For a list without anything. Forgets the button and the texts of the filters.
+Public Sub SetEmpty (Icon As Int, Title As String, Text As String)
+	EmptyIcon = Icon
+	EmptyTitle = Title
+	EmptyText = Text
+	EmptyButtons.Clear
+	FilterEmpty.Clear
+End Sub
+
+'Main button of the empty list.
+Public Sub SetEmptyButton (Target As Object, Action As String, Value As Object, Text As String, Icon As Int)
+	EmptyButtons.Clear
+	EmptyButtons.Add(Array As Object(Target, Action, Value, Text, Icon, "primary"))
+End Sub
+
+'For a filter without results. The filter "" means that everything is hidden.
+Public Sub AddFilterEmpty (Filter As String, Icon As Int, Title As String, Text As String)
+	FilterEmpty.Put(Filter, Array As Object(Icon, Title, Text))
+End Sub
+
+Private Sub FilterName As String
+	For i = 0 To Filters.Size - 1
+		Dim f() As String = Filters.Get(i)
+		If f(0) = CurrentFilter Then Return f(1)
+	Next
+	Return ""
+End Sub
+
+Private Sub DrawEmpty (Width As Int, Height As Int)
+	Dim buttons1 As List
+	buttons1.Initialize
+	Dim wanted As String = SearchText.Trim
+	If wanted.Length > 30 Then wanted = wanted.SubString2(0, 30) & "..."
+	If Items.Size = 0 Then
+		kit.AddEmptyState(pnlBody, Width, Height, EmptyIcon, EmptyTitle, EmptyText, EmptyButtons)
+	Else If wanted <> "" Then
+		Dim text As String = Lang.F("Your search “{1}” did not find anything. Check the spelling or try another word.", wanted)
+		buttons1.Add(Array As Object(Me, "Clear_Search", "", Lang.T("Clear search"), Theme.IC_CLOSE, "outline"))
+		If CurrentFilter <> "" Then
+			text = Lang.F2("Your search “{1}” did not find anything in {2}.", wanted, FilterName)
+			buttons1.Add(Array As Object(Me, "Choose_Filter", "", Lang.T("Search in all"), Theme.IC_SEARCH, "primary"))
+		Else
+			buttons1.AddAll(EmptyButtons)
+		End If
+		kit.AddEmptyState(pnlBody, Width, Height, Theme.IC_SEARCH, Lang.T("Nothing found"), text, buttons1)
+	Else
+		Dim icon As Int = Theme.IC_FILTER
+		Dim title As String = Lang.T("Nothing here")
+		Dim text As String = Lang.F("There is nothing in {1}.", FilterName)
+		If FilterEmpty.ContainsKey(CurrentFilter) Then
+			Dim own() As Object = FilterEmpty.Get(CurrentFilter)
+			icon = own(0)
+			title = own(1)
+			text = own(2)
+		End If
+		If CurrentFilter <> "" Then
+			buttons1.Add(Array As Object(Me, "Choose_Filter", "", Lang.T("Show all"), Theme.IC_LIST, "outline"))
+		Else
+			buttons1.Add(Array As Object(Me, "Choose_Filter", "hidden", Lang.T("Show hidden"), Theme.IC_VIEW, "outline"))
+		End If
+		kit.AddEmptyState(pnlBody, Width, Height, icon, title, text, buttons1)
+	End If
+End Sub
+
+Private Sub Clear_Search (Value As Object)
+	SearchText = ""
+	RedrawAll
+End Sub
+
+Private Sub RedrawAll
+	Limit = 150
+	LastRow = -1
+	If InWindow Then
+		CallSub2(mTarget, "List_Redraw", "")
+	Else
+		page.Redraw
+	End If
+End Sub
+#End Region
 
 #Region Data
 'Each item is a Map: key, cells (Array As String), tags ("|a|b|"), format (icon, optional),
@@ -146,6 +239,12 @@ End Sub
 Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int, LeftUsed As Int, RightUsed As Int, Pills As Boolean)
 	Find
 	Dim barHeight As Int = 48dip
+	If Items.Size = 0 Then
+		'Nothing to search or filter
+		If LeftUsed + RightUsed = 0 Then barHeight = 0
+		DrawTable(Host, Left, Top + barHeight, Width, Height - barHeight)
+		Return
+	End If
 	Dim free As Int = Width - LeftUsed - RightUsed
 	Dim x As Int = Left + LeftUsed
 	Dim pillWidth As Int = 98dip
@@ -170,20 +269,24 @@ Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height 
 		kit.AddPills(Host, Me, "Choose_Filter", Filters, CurrentFilter, Left, Top + 46dip, Min(pillWidth, Width / Filters.Size - 8dip))
 		barHeight = 92dip
 	End If
+	DrawTable(Host, Left, Top + barHeight, Width, Height - barHeight)
+End Sub
 
+Private Sub DrawTable (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int)
 	Dim c As B4XView
 	If AsCards Then
 		c = kit.CreatePanel(Theme.CLEAR)
 	Else
 		c = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
 	End If
-	Host.AddView(c, Left, Top + barHeight, Width, Height - barHeight)
+	Host.AddView(c, Left, Top, Width, Height)
 	pnlHead = kit.CreatePanel(Theme.CLEAR)
-	Dim headHeight As Int = 46dip
-	If AsCards And CanPick = False Then headHeight = 0
-	c.AddView(pnlHead, 1dip, 2dip, Width - 2dip, headHeight)
+	HeadHeight = 46dip
+	If AsCards And CanPick = False Then HeadHeight = 0
+	AreaHeight = Height - 4dip
+	c.AddView(pnlHead, 1dip, 2dip, Width - 2dip, HeadHeight)
 	pnlBody = kit.CreatePanel(Theme.CLEAR)
-	c.AddView(pnlBody, 1dip, headHeight + 2dip, Width - 2dip, Height - barHeight - headHeight - 4dip)
+	c.AddView(pnlBody, 1dip, HeadHeight + 2dip, Width - 2dip, AreaHeight - HeadHeight)
 	DrawBody
 	DrawHead
 End Sub
@@ -221,9 +324,7 @@ End Sub
 
 Private Sub Choose_Filter (Value As Object)
 	CurrentFilter = Value
-	Limit = 150
-	LastRow = -1
-	page.Redraw
+	RedrawAll
 End Sub
 
 'Only the table, so the search field keeps the cursor.
@@ -237,16 +338,22 @@ Private Sub DrawBody
 	pnlBody.RemoveAllViews
 	Marks.Clear
 	Dim width As Int = pnlBody.Width
-	Dim height As Int = pnlBody.Height
+	If Shown.Size = 0 Then
+		'Without rows there are no headings: the message takes the whole area
+		pnlBody.SetLayoutAnimated(0, 1dip, 2dip, width, AreaHeight)
+		If AsCards Then
+			pnlBody.SetColorAndBorder(Theme.Surface, 1dip, Theme.Line, 14dip)
+		End If
+		DrawEmpty(width, AreaHeight)
+		Return
+	End If
+	pnlBody.Color = Theme.CLEAR
+	Dim height As Int = AreaHeight - HeadHeight
+	pnlBody.SetLayoutAnimated(0, 1dip, HeadHeight + 2dip, width, height)
 	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)
 	Dim total As Int
 	Dim count As Int = Min(Limit, Shown.Size)
-	If Shown.Size = 0 Then
-		Dim text As String = EmptyText
-		If Items.Size > 0 Then text = Lang.T("Nothing found. Change the search or the filter.")
-		content.AddView(kit.CreateLabel(text, 14, Theme.TextMuted, False, "CENTER", "CENTER"), 20dip, 10dip, width - 40dip, 80dip)
-		total = 90dip
-	Else If AsCards Then
+	If AsCards Then
 		Dim perRow As Int = Max(1, Floor((width + 4dip) / 206dip))
 		Dim cardWidth As Int = (width - 12dip - (perRow - 1) * 14dip) / perRow
 		For i = 0 To count - 1
@@ -398,6 +505,7 @@ End Sub
 'Column titles; or, with something ticked, what can be done with it.
 Private Sub DrawHead
 	pnlHead.RemoveAllViews
+	If Shown.Size = 0 Then Return
 	Dim width As Int = pnlHead.Width
 	Dim available As Int = CountAvailable
 	Dim n As Int = CountPicked

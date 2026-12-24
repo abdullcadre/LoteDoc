@@ -13,7 +13,7 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.6.0.**
+> **Project status: in development, version 0.6.1.**
 > Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Deleted templates and batches can be recovered. There is no installable version yet.
 
 ![Home screen](docs/images/home.png)
@@ -102,6 +102,10 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 ![Recycle bin](docs/images/recycle-bin.png)
 
+**Empty lists.** When there is nothing to show, the app says why and offers the next step: clear the search, see everything or start something new.
+
+![Search without results](docs/images/empty-state.png)
+
 **Settings.** Language, theme and folder.
 
 ![Settings](docs/images/settings.png)
@@ -124,6 +128,7 @@ The last column shows whether a feature already works, or the version it is plan
 | Drag and drop | Drop templates and Excel files on the window | Working |
 | Template library | Import, thumbnails, favourites, duplicate and delete | Working |
 | Lists | Search, filter, tick with Shift, invert and act on several items | Working |
+| Empty states | Explain why a list is empty and what to do next | Working |
 | Template editing | Edit texts and insert fields in the app, or open the file in its own program | Working |
 | Language and theme | Portuguese or English, light or dark | Working |
 | PPTX, DOCX and HTML templates | The same placeholders work in all three formats | Working |
@@ -302,6 +307,7 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] New look, dark theme, two languages and template editor (0.4.0)
 - [x] Four-step batch, PDF, ZIP, file names and print all (0.5.0)
 - [x] Search, filters and selection in every list, recycle bin, thumbnails and single PDF (0.6.0)
+- [x] New empty states, with the next step (0.6.1)
 - [ ] 1.0: repeated names and PNG images on Windows
 - [ ] 1.1: drafts, delivery list and more printing options
 - [ ] 1.2: PIN and backups

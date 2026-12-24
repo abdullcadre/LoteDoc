@@ -432,7 +432,12 @@ Public Sub Redraw
 		Case "documents"
 			SectionDocuments.Show(pnlContent, w, h)
 		Case Else
-			pnlContent.AddView(kit.CreateLabel(Lang.T("This part is still being built."), 14, Theme.TextMuted, False, "TOP", "LEFT"), ContentMargin, 4dip, w - 2 * ContentMargin, 60dip)
+			Dim area As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
+			pnlContent.AddView(area, ContentMargin, 0, w - 2 * ContentMargin, h - 12dip)
+			Dim choices As List
+			choices.Initialize
+			choices.Add(Array As Object(Me, "New_Batch", "", Lang.T("New batch"), Theme.IC_PLUS, "primary"))
+			kit.AddEmptyState(area, area.Width, area.Height, Theme.IC_DRAFTS, Lang.T("Drafts are still being built"), Lang.T("Soon you will be able to save an unfinished batch here and continue later."), choices)
 	End Select
 	'So no field starts selected
 	pnlContent.RequestFocus

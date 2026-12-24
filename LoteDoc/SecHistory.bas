@@ -20,7 +20,10 @@ End Sub
 
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim margin As Int = page.ContentMargin
-	table.EmptyText = Lang.T("No documents generated yet. Start with New batch.")
+	table.SetEmpty(Theme.IC_HISTORY, Lang.T("No batches yet"), Lang.T("Each batch you generate stays here, to open or print."))
+	table.SetEmptyButton(page, "New_Batch", "", Lang.T("New batch"), Theme.IC_PLUS)
+	table.AddFilterEmpty("hidden", Theme.IC_HIDE, Lang.T("No hidden batches"), Lang.T("To hide a batch, open its menu and choose Hide."))
+	table.AddFilterEmpty("", Theme.IC_HIDE, Lang.T("All batches are hidden"), Lang.T("They were not deleted. Show them to open or print them."))
 	table.Columns.Clear
 	table.Columns.Add(Array As String(Lang.T("Batch"), 33))
 	table.Columns.Add(Array As String(Lang.T("Folder"), 34))

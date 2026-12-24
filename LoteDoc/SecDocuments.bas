@@ -36,7 +36,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 End Sub
 
 Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int, LeftUsed As Int)
-	table.EmptyText = Lang.T("The files are no longer in the folder.")
+	table.SetEmpty(Theme.IC_FILES, Lang.T("No documents"), Lang.T("The files are no longer in the folder."))
 	table.Columns.Clear
 	table.Columns.Add(Array As String(Lang.T("Document"), 78))
 	table.Columns.Add(Array As String(Lang.T("Size"), 22))
