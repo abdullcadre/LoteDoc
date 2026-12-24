@@ -17,7 +17,7 @@ End Sub
 
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim margin As Int = page.ContentMargin
-	Dim usable As Int = Min(860dip, Width - 2 * margin)
+	Dim usable As Int = Width - 2 * margin
 	Dim narrow As Boolean = (usable < 620dip)
 	Dim cardHeight As Int = 92dip
 	If narrow Then cardHeight = 140dip
@@ -27,7 +27,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	languages.Initialize
 	languages.Add(Array As String("pt", "Português", Theme.IC_LANGUAGE))
 	languages.Add(Array As String("en", "English", Theme.IC_LANGUAGE))
-	Dim c As B4XView = DrawCard(Host, Lang.T("Language"), Lang.T("Language of the app. The documents do not change."), margin, 4dip, usable, cardHeight, 2 * itemWidth)
+	Dim c As B4XView = DrawCard(Host, Lang.T("Language"), Lang.T("Language of the app. The documents do not change."), margin, 0, usable, cardHeight, 2 * itemWidth)
 	Dim x As Int = usable - 2 * itemWidth - 28dip
 	Dim y As Int = 24dip
 	If narrow Then
@@ -42,10 +42,10 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	themes.Add(Array As String("dark", Lang.T("Dark"), Theme.IC_MOON))
 	Dim current As String = "light"
 	If Theme.Dark Then current = "dark"
-	c = DrawCard(Host, Lang.T("Theme"), Lang.T("Colours of the app."), margin, 20dip + cardHeight, usable, cardHeight, 2 * itemWidth)
+	c = DrawCard(Host, Lang.T("Theme"), Lang.T("Colours of the app."), margin, 16dip + cardHeight, usable, cardHeight, 2 * itemWidth)
 	kit.AddSegments(c, page, "Set_Theme", themes, current, x, y, itemWidth, 44dip)
 
-	c = DrawCard(Host, Lang.T("Folder"), TemplateLibrary.DocumentsFolder, margin, 36dip + 2 * cardHeight, usable, cardHeight, 170dip)
+	c = DrawCard(Host, Lang.T("Folder"), TemplateLibrary.FullPath(TemplateLibrary.DocumentsFolder), margin, 32dip + 2 * cardHeight, usable, cardHeight, 170dip)
 	#If B4J
 	Dim left As Int = usable - 170dip
 	If narrow Then left = 20dip

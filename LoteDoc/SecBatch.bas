@@ -14,7 +14,6 @@ Sub Class_Globals
 	Private pdf As PdfTools
 	#End If
 	Private CurrentStep As Int = 1
-	Private Const CARD_WIDTH As Int = 760dip
 	Private CurrentTab As String = "fields"
 	Private pnlAction As B4XView
 	Private lblExample As B4XView
@@ -59,9 +58,35 @@ Public Sub Restart
 	people.ResetView
 End Sub
 
+'Keeps the batch in the drafts, to continue later.
+Public Sub SaveDraft As Boolean
+	Return mBatch.SaveDraft(Min(3, CurrentStep))
+End Sub
+
+'Opens a draft in the step where it was, or in the first one that is not complete.
+Public Sub OpenDraft (Id As Int)
+	Restart
+	Dim wanted As Int = mBatch.LoadDraft(Id)
+	Do While wanted > 1
+		If CanGo(wanted) Then Exit
+		wanted = wanted - 1
+	Loop
+	CurrentStep = wanted
+End Sub
+
+Private Sub Save_Draft (Value As Object)
+	If SaveDraft Then
+		page.UpdateSide
+		UpdateAction
+		page.ShowToast(Lang.T("Draft saved. Continue it later in Drafts."))
+	Else
+		page.ShowToast(Lang.T("The draft could not be saved."))
+	End If
+End Sub
+
 'True if starting again would lose something.
 Public Sub HasWork As Boolean
-	Return mBatch.HasResults = False And mBatch.People.Size > 0
+	Return mBatch.People.Size > 0 And mBatch.HasUnsaved
 End Sub
 
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
@@ -94,7 +119,7 @@ End Sub
 #Region Steps
 Private Sub DrawSteps (Host As B4XView, Left As Int, Top As Int, Width As Int)
 	Dim titles() As String = Array As String(Lang.T("Files"), Lang.T("Data"), Lang.T("Output"), Lang.T("Documents"))
-	Dim w As Int = (Width - 24dip) / 4
+	Dim normal As Int = (Width - 24dip) / 4
 	For i = 0 To 3
 		Dim number As Int = i + 1
 		Dim back As Int = Theme.Surface
@@ -115,8 +140,11 @@ Private Sub DrawSteps (Host As B4XView, Left As Int, Top As Int, Width As Int)
 		End If
 		Dim hover As Int = back
 		If number <> CurrentStep And CanGo(number) Then hover = Theme.SurfaceHover
+		Dim w As Int = normal
+		'The last one ends exactly at the margin
+		If i = 3 Then w = Width - 3 * (normal + 8dip)
 		Dim p As B4XView = kit.CreateClickable(Me, "Go_Step", number, back, hover, border, 10dip)
-		Host.AddView(p, Left + i * (w + 8dip), Top, w, 44dip)
+		Host.AddView(p, Left + i * (normal + 8dip), Top, w, 44dip)
 		Dim c As B4XView = kit.CreateCard(circle, circle, 13dip)
 		p.AddView(c, 10dip, 9dip, 26dip, 26dip)
 		If number <> CurrentStep And IsDone(number) Then
@@ -200,12 +228,28 @@ Private Sub UpdateAction
 		pnlAction.AddView(kit.CreateButton(Me, "Go_Step", CurrentStep - 1, Lang.T("Back"), Theme.IC_BACK, "outline", 104dip, 42dip), 12dip, 12dip, 104dip, 42dip)
 		textLeft = 130dip
 	End If
+	Dim nextWidth As Int = 134dip
+	If CurrentStep = 3 Then nextWidth = 214dip
+	Dim right As Int = width - nextWidth - 12dip
+	If mBatch.HasUnsaved Then
+		'Only the icon on narrow screens
+		Dim save As B4XView
+		If width >= 680dip Then
+			right = right - 196dip
+			save = kit.CreateButton(Me, "Save_Draft", "", Lang.T("Save draft"), Theme.IC_DRAFTS, "outline", 188dip, 42dip)
+			pnlAction.AddView(save, right, 12dip, 188dip, 42dip)
+		Else
+			right = right - 50dip
+			save = kit.CreateIconButton(Me, "Save_Draft", "", Theme.IC_DRAFTS, Theme.RowText, Theme.SurfaceHover, 42dip, 42dip)
+			pnlAction.AddView(kit.Tip(save, Lang.T("Save draft")), right, 12dip, 42dip, 42dip)
+		End If
+	End If
 	Dim problem As String = ObstacleOf(CurrentStep)
 	Dim style As String = "primary"
 	If problem <> "" Then
 		style = "soft"
 		pnlAction.AddView(kit.CreateIcon(Theme.IC_WARNING, Theme.RowText, 20dip), textLeft, 23dip, 20dip, 20dip)
-		pnlAction.AddView(kit.CreateLabel(problem, 14, Theme.TextMain, False, "CENTER", "LEFT"), textLeft + 30dip, 0, width - textLeft - 260dip, 66dip)
+		pnlAction.AddView(kit.CreateLabel(problem, 14, Theme.TextMain, False, "CENTER", "LEFT"), textLeft + 30dip, 0, right - textLeft - 42dip, 66dip)
 	End If
 	If CurrentStep = 3 Then
 		pnlAction.AddView(kit.CreateButton(Me, "Generate_All", "", Lang.F("Generate {1}", Lang.Documents(mBatch.CountSelected)), Theme.IC_GENERATE, style, 214dip, 42dip), width - 226dip, 12dip, 214dip, 42dip)
@@ -237,7 +281,7 @@ End Sub
 
 #Region 1. Files
 Private Sub DrawFiles (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int, HostWidth As Int)
-	Dim w As Int = Min(CARD_WIDTH, Width)
+	Dim w As Int = Width
 	Dim c As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
 	Host.AddView(c, Left, Top, w, 233dip)
 	Dim format As String = mBatch.TemplateFormat
@@ -253,7 +297,7 @@ Private Sub DrawFiles (Host As B4XView, Left As Int, Top As Int, Width As Int, H
 	Else
 		tile.AddView(kit.CreateIcon(Theme.IC_TEMPLATES, Theme.RowAccent, 30dip), 47dip, 29dip, 30dip, 30dip)
 	End If
-	c.AddView(kit.CreatePanel(Theme.Line), 16dip, 116dip, w - 32dip, 1dip)
+	c.AddView(kit.CreatePanel(Theme.Line), 18dip, 116dip, w - 36dip, 1dip)
 	Dim hasList As Boolean = (mBatch.People.Size > 0)
 	name = Lang.T("Choose the Excel list")
 	detail = Lang.T("The first row of the Excel file has the headings.")
@@ -273,7 +317,7 @@ Private Sub DrawFileRow (Card As B4XView, Top As Int, Width As Int, Chosen As Bo
 	Dim back As Int = Theme.SurfaceSoft
 	If Chosen Then back = Theme.FormatTile(Format)
 	Dim tile As B4XView = kit.CreateCard(back, back, 10dip)
-	Card.AddView(tile, 16dip, Top + 14dip, 124dip, 88dip)
+	Card.AddView(tile, 18dip, Top + 14dip, 124dip, 88dip)
 	Dim textWidth As Int = Width - 330dip
 	Card.AddView(kit.CreateLabel(Title, 12, Theme.TextMuted, True, "BOTTOM", "LEFT"), 158dip, Top + 14dip, textWidth, 22dip)
 	Card.AddView(kit.CreateLabel(Name, 16, Theme.TextMain, True, "CENTER", "LEFT"), 158dip, Top + 36dip, textWidth, 42dip)
@@ -327,7 +371,11 @@ Private Sub Open_Template (Id As Object)
 End Sub
 
 Private Sub Open_Excel (Value As Object)
-	kit.OpenExternal(mBatch.ExcelFolder, mBatch.ExcelFile)
+	If File.Exists(mBatch.ExcelFolder, mBatch.ExcelFile) Then
+		kit.OpenExternal(mBatch.ExcelFolder, mBatch.ExcelFile)
+	Else
+		page.ShowToast(Lang.T("The Excel file is no longer in that folder. The list stays in this batch."))
+	End If
 End Sub
 
 Private Sub Ask_Reload (Value As Object)
@@ -645,36 +693,37 @@ End Sub
 
 'One card with four lines, always visible without scrolling.
 Private Sub DrawOutput (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int, HostWidth As Int)
-	Dim w As Int = Min(CARD_WIDTH, Width)
 	Dim c As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-	Host.AddView(c, Left, Top, w, 296dip)
+	Host.AddView(c, Left, Top, Width, 300dip)
 	Dim x As Int = 150dip
-	Dim free As Int = w - x - 18dip
-	Dim itemWidth As Int = (free - 8dip) / 3
+	Dim itemWidth As Int = (Width - x - 18dip - 8dip) / 3
+	'Everything on the right ends where the options end
+	Dim free As Int = 3 * itemWidth + 8dip
+	Dim w As Int = x + free + 18dip
 	Dim program As String = TemplateLibrary.ProgramName(mBatch.TemplateFormat)
 
 	DrawTitle(c, 0, w, Lang.T("Format"))
 	Dim formats As List
 	formats.Initialize
-	formats.Add(Array As String("pdf", "PDF", Theme.IC_PRINT))
-	formats.Add(Array As String("original", program, Theme.IC_EDIT))
-	formats.Add(Array As String("both", Lang.F("PDF and {1}", program), Theme.IC_FILES))
+	formats.Add(Array As String("pdf", "PDF", "PDF"))
+	formats.Add(Array As String("original", program, mBatch.TemplateFormat))
+	formats.Add(Array As String("both", Lang.F("PDF and {1}", program), "PDF+" & mBatch.TemplateFormat))
 	kit.AddSegments(c, Me, "Set_Format", formats, OutputFormat, x, 13dip, itemWidth, 44dip)
 
 	DrawTitle(c, 1, w, Lang.T("Save as"))
 	Dim modes As List
 	modes.Initialize
 	modes.Add(Array As String("files", Lang.T("Separate files"), Theme.IC_FILES))
-	If OutputFormat = "pdf" Then modes.Add(Array As String("single", Lang.T("A single PDF"), Theme.IC_DRAFTS))
-	modes.Add(Array As String("zip", "ZIP", Theme.IC_ZIP))
+	If OutputFormat = "pdf" Then modes.Add(Array As String("single", Lang.T("A single PDF"), "PDF"))
+	modes.Add(Array As String("zip", "ZIP", "ZIP"))
 	kit.AddSegments(c, Me, "Set_Mode", modes, OutputMode, x, 83dip, itemWidth, 44dip)
 
 	DrawTitle(c, 2, w, Lang.T("Folder"))
-	Dim folder As String = TemplateLibrary.DocumentsFolder
+	Dim folder As String = TemplateLibrary.FullPath(TemplateLibrary.DocumentsFolder)
 	Dim lbl As B4XView = kit.CreateLabel(folder, 13, Theme.TextMuted, False, "CENTER", "LEFT")
 	c.AddView(kit.Tip(lbl, folder), x, 154dip, free - 164dip, 42dip)
 	#If B4J
-	c.AddView(kit.CreateButton(page, "Choose_Folder", "", Lang.T("Change folder"), Theme.IC_FOLDER, "outline", 152dip, 40dip), w - 170dip, 155dip, 152dip, 40dip)
+	c.AddView(kit.CreateButton(page, "Choose_Folder", "", Lang.T("Change folder"), Theme.IC_FOLDER, "outline", 152dip, 40dip), x + free - 152dip, 155dip, 152dip, 40dip)
 	#End If
 
 	DrawTitle(c, 3, w, Lang.T("File names"))
@@ -683,14 +732,14 @@ Private Sub DrawOutput (Host As B4XView, Left As Int, Top As Int, Width As Int, 
 		c.AddView(kit.CreateLabel(Lang.T("A single PDF gets the name of the event and the date."), 13, Theme.TextMuted, False, "CENTER", "LEFT"), x, 218dip, free, 54dip)
 	Else
 		c.AddView(kit.CreateField(Me, "Pattern_Changed", "", mBatch.NamePattern, False), x, 220dip, free - 164dip, 40dip)
-		c.AddView(kit.CreateDropDown(Me, "Name_Menu", "", Lang.T("Insert a field"), -1, 152dip, 40dip), w - 170dip, 220dip, 152dip, 40dip)
+		c.AddView(kit.CreateDropDown(Me, "Name_Menu", "", Lang.T("Insert a field"), -1, 152dip, 40dip), x + free - 152dip, 220dip, 152dip, 40dip)
 		c.AddView(lblExample, x + 2dip, 264dip, free, 24dip)
 	End If
 	UpdateExample
 End Sub
 
 Private Sub DrawTitle (Card As B4XView, Index As Int, Width As Int, Title As String)
-	If Index > 0 Then Card.AddView(kit.CreatePanel(Theme.Line), 16dip, Index * 70dip, Width - 32dip, 1dip)
+	If Index > 0 Then Card.AddView(kit.CreatePanel(Theme.Line), 18dip, Index * 70dip, Width - 36dip, 1dip)
 	Card.AddView(kit.CreateLabel(Title, 14, Theme.TextMain, True, "CENTER", "LEFT"), 18dip, Index * 70dip, 126dip, 70dip)
 End Sub
 
@@ -729,6 +778,7 @@ Private Sub Pattern_Changed (Value As Object, Text As String)
 	If Text = mBatch.NamePattern Then Return
 	Database.SaveSetting("name_pattern", Text)
 	UpdateExample
+	UpdateAction
 End Sub
 
 Private Sub UpdateExample

@@ -51,17 +51,18 @@ Library4=javaobject
 ManifestCode='This code will be applied to the manifest file during compilation.~\n~'You do not need to modify it in most cases.~\n~'See this link for for more information: https://www.b4x.com/forum/showthread.php?p=78136~\n~AddManifestText(~\n~<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="36"/>~\n~<supports-screens android:largeScreens="true" ~\n~    android:normalScreens="true" ~\n~    android:smallScreens="true" ~\n~    android:anyDensity="true"/>)~\n~SetApplicationAttribute(android:icon, "@drawable/icon")~\n~SetApplicationAttribute(android:label, "$LABEL$")~\n~CreateResourceFromFile(Macro, Themes.LightTheme)~\n~'End of default text.~\n~
 Module10=|relative|..\SecBatch
 Module11=|relative|..\SecDocuments
-Module12=|relative|..\SecEditor
-Module13=|relative|..\SecHistory
-Module14=|relative|..\SecHome
-Module15=|relative|..\SecSettings
-Module16=|relative|..\SecTemplates
-Module17=|relative|..\SecTrash
-Module18=|relative|..\TemplateCards
-Module19=|relative|..\TemplateLibrary
+Module12=|relative|..\SecDrafts
+Module13=|relative|..\SecEditor
+Module14=|relative|..\SecHistory
+Module15=|relative|..\SecHome
+Module16=|relative|..\SecSettings
+Module17=|relative|..\SecTemplates
+Module18=|relative|..\SecTrash
+Module19=|relative|..\TemplateCards
 Module1=|relative|..\B4XMainPage
-Module20=|relative|..\Theme
-Module21=|relative|..\UIKit
+Module20=|relative|..\TemplateLibrary
+Module21=|relative|..\Theme
+Module22=|relative|..\UIKit
 Module2=|relative|..\Batch
 Module3=|relative|..\DataList
 Module4=|relative|..\Database
@@ -72,13 +73,13 @@ Module8=|relative|..\PrintJob
 Module9=|relative|..\SecAbout
 NumberOfFiles=22
 NumberOfLibraries=4
-NumberOfModules=21
+NumberOfModules=22
 Version=10.6
 @EndOfDesignText@
 #Region  Project Attributes 
 	#ApplicationLabel: LoteDoc
-	#VersionCode: 8
-	#VersionName: 0.6.1
+	#VersionCode: 9
+	#VersionName: 0.7.0
 	'SupportedOrientations possible values: unspecified, landscape or portrait.
 	#SupportedOrientations: portrait
 	#EdgeToEdgeOldDevices: True

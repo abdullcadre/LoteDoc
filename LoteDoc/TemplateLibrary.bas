@@ -36,6 +36,20 @@ Public Sub TemplatesFolder As String
 	Return File.Combine(Database.DataFolder, "Templates")
 End Sub
 
+'Path to show to the user: Windows may give short names, such as ABDUL~1.CAD.
+Public Sub FullPath (Path As String) As String
+	#If B4J
+	Try
+		Dim f As JavaObject
+		f.InitializeNewInstance("java.io.File", Array(Path))
+		Return f.RunMethod("getCanonicalPath", Null)
+	Catch
+		Log(LastException)
+	End Try
+	#End If
+	Return Path
+End Sub
+
 Public Sub DocumentsFolder As String
 	Dim path As String = Database.GetSetting("documents_folder", "")
 	If path = "" Then

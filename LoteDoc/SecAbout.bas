@@ -17,25 +17,25 @@ End Sub
 
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim margin As Int = page.ContentMargin
-	Dim usable As Int = Min(860dip, Width - 2 * margin)
+	Dim usable As Int = Width - 2 * margin
 	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)
 
 	Dim c As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-	content.AddView(c, margin, 4dip, usable, 92dip)
+	content.AddView(c, margin, 0, usable, 92dip)
 	c.AddView(kit.CreateImage("lotedoc.png", 52dip), 20dip, 20dip, 52dip, 52dip)
 	c.AddView(kit.CreateLabel("LoteDoc", 18, Theme.TextMain, True, "BOTTOM", "LEFT"), 90dip, 14dip, usable - 220dip, 30dip)
 	c.AddView(kit.CreateLabel(Lang.T("Certificates, letters and invitations for everyone at once, without internet."), 13, Theme.TextMuted, False, "TOP", "LEFT"), 90dip, 46dip, usable - 220dip, 38dip)
 	c.AddView(kit.CreateLabel(Lang.F("Version {1}", Theme.APP_VERSION), 13, Theme.TextMuted, True, "CENTER", "RIGHT"), usable - 130dip, 0, 110dip, 92dip)
 
 	Dim a As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-	content.AddView(a, margin, 112dip, usable, 262dip)
+	content.AddView(a, margin, 108dip, usable, 262dip)
 	DrawRow(a, 0, usable, Lang.T("Developer"), Theme.AUTHOR_NAME, "", "", -1)
 	DrawRow(a, 1, usable, Lang.T("Portfolio"), "abdullcadre.github.io", Lang.T("Open"), Theme.AUTHOR_SITE, Theme.IC_EXTERNAL)
 	DrawRow(a, 2, usable, "LinkedIn", "linkedin.com/in/abdullcadre", Lang.T("Open"), Theme.AUTHOR_LINKEDIN, Theme.IC_EXTERNAL)
 	DrawRow(a, 3, usable, "Email", Theme.AUTHOR_EMAIL, Lang.T("Write"), "mailto:" & Theme.AUTHOR_EMAIL, Theme.IC_MAIL)
 
 	Dim n As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-	content.AddView(n, margin, 390dip, usable, 134dip)
+	content.AddView(n, margin, 386dip, usable, 134dip)
 	DrawRow(n, 0, usable, Lang.T("Icons"), "Lucide (ISC)", Lang.T("Open"), "https://lucide.dev", Theme.IC_EXTERNAL)
 	DrawRow(n, 1, usable, Lang.T("Data"), Lang.T("Everything stays on this computer."), "", "", -1)
 	Host.AddView(kit.CreateScroll(content, Width, 536dip), 0, 0, Width, Height)

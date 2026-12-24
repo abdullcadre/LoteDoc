@@ -21,7 +21,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim margin As Int = page.ContentMargin
 	Dim usable As Int = Width - 2 * margin
 	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)
-	Dim top As Int = 4dip + DrawHero(content, margin, 4dip, usable)
+	Dim top As Int = DrawHero(content, margin, 0, usable)
 
 	content.AddView(kit.CreateLabel(Lang.T("Your templates"), 18, Theme.TextMain, True, "CENTER", "LEFT"), margin, top + 20dip, usable - 120dip, 32dip)
 	content.AddView(kit.CreateButton(page, "Go_Section", "templates", Lang.T("See all"), -1, "soft", 104dip, 34dip), margin + usable - 104dip, top + 19dip, 104dip, 34dip)

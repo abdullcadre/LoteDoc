@@ -245,6 +245,10 @@ Private Sub ReadBatches (Condition As String) As List
 		m.Put("folder", rs.GetString("folder"))
 		m.Put("total", rs.GetInt("total"))
 		m.Put("hidden", rs.GetInt("hidden"))
+		m.Put("status", rs.GetString("status"))
+		m.Put("template_id", rs.GetInt("template_id"))
+		m.Put("options", rs.GetString("options"))
+		m.Put("updated_at", rs.GetLong("updated_at"))
 		m.Put("created_at", rs.GetLong("created_at"))
 		m.Put("deleted_at", rs.GetLong("deleted_at"))
 		result.Add(m)
@@ -276,6 +280,68 @@ Public Sub SetHidden (Id As Int, Hidden As Boolean)
 	If Hidden Then value = 1
 	db.ExecNonQuery2("UPDATE batches SET hidden = ? WHERE id = ?", Array(value, Id))
 End Sub
+
+#Region Drafts
+'Unfinished batches. Id 0 creates a new one. People: list of Map with selected and data (JSON). Returns the id, or 0 if it failed.
+Public Sub SaveDraft (Id As Int, Name As String, TemplateId As Int, TemplateFile As String, Options As String, People As List) As Int
+	Dim result As Int = Id
+	db.BeginTransaction
+	Try
+		If result = 0 Then
+			db.ExecNonQuery2("INSERT INTO batches (name, status, folder, created_at, updated_at) VALUES (?, 'draft', '', ?, ?)", Array(Name, DateTime.Now, DateTime.Now))
+			result = Count("SELECT MAX(id) FROM batches")
+		End If
+		db.ExecNonQuery2("UPDATE batches SET name = ?, template_id = ?, template_file = ?, options = ?, total = ?, updated_at = ? WHERE id = ?", _
+			Array(Name, TemplateId, TemplateFile, Options, People.Size, DateTime.Now, result))
+		db.ExecNonQuery("DELETE FROM participants WHERE batch_id = " & result)
+		For i = 0 To People.Size - 1
+			Dim p As Map = People.Get(i)
+			db.ExecNonQuery2("INSERT INTO participants (batch_id, position, selected, data) VALUES (?, ?, ?, ?)", Array(result, i, p.Get("selected"), p.Get("data")))
+		Next
+		db.TransactionSuccessful
+	Catch
+		Log(LastException)
+		result = 0
+		#If B4J
+		db.Rollback
+		#End If
+	End Try
+	#If B4A
+	db.EndTransaction
+	#End If
+	Return result
+End Sub
+
+Public Sub ListDrafts As List
+	Return ReadBatches("deleted_at IS NULL AND status = 'draft' ORDER BY updated_at DESC")
+End Sub
+
+'List of Map with selected (0 or 1) and data (JSON), in order.
+Public Sub ListDraftPeople (Id As Int) As List
+	Dim result As List
+	result.Initialize
+	Dim rs As ResultSet = db.ExecQuery("SELECT selected, data FROM participants WHERE batch_id = " & Id & " ORDER BY position")
+	Do While rs.NextRow
+		Dim m As Map
+		m.Initialize
+		m.Put("selected", rs.GetInt("selected"))
+		m.Put("data", rs.GetString("data"))
+		result.Add(m)
+	Loop
+	rs.Close
+	Return result
+End Sub
+
+Public Sub RenameDraft (Id As Int, Name As String)
+	db.ExecNonQuery2("UPDATE batches SET name = ? WHERE status = 'draft' AND id = ?", Array(Name, Id))
+End Sub
+
+'Used when the documents of the draft were generated: the batch is in the history from then on.
+Public Sub RemoveDraft (Id As Int)
+	db.ExecNonQuery("DELETE FROM participants WHERE batch_id IN (SELECT id FROM batches WHERE status = 'draft' AND id = " & Id & ")")
+	db.ExecNonQuery("DELETE FROM batches WHERE status = 'draft' AND id = " & Id)
+End Sub
+#End Region
 
 #Region Recycle bin
 Public Sub ListDeletedTemplates As List

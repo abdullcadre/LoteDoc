@@ -56,7 +56,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 		Dim folderText As String = Lang.T("Files not found")
 		If DocumentStore.Exists(savedAt) Then folderText = TemplateLibrary.NameOf(savedAt)
 		Dim m As Map = table.CreateItem(b.Get("id"), Array As String(b.Get("name"), folderText, b.Get("total"), DateTime.Date(created) & " " & DateTime.Time(created)), tags, DocumentStore.KindOf(savedAt, b.Get("file_name")))
-		m.Put("link_tip", Lang.F("Open folder: {1}", DocumentStore.FolderOf(savedAt)))
+		m.Put("link_tip", Lang.F("Open folder: {1}", TemplateLibrary.FullPath(DocumentStore.FolderOf(savedAt))))
 		items.Add(m)
 	Next
 	table.SetItems(items)
@@ -114,7 +114,7 @@ Private Sub Open_Folder (Id As Object)
 End Sub
 
 Private Sub Copy_Path (Id As Object)
-	kit.CopyText(DocumentStore.FolderOf(SavedAtOf(Id)))
+	kit.CopyText(TemplateLibrary.FullPath(DocumentStore.FolderOf(SavedAtOf(Id))))
 	page.ShowToast(Lang.T("Path copied."))
 End Sub
 

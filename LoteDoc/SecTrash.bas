@@ -18,13 +18,14 @@ Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage)
 	table.ClickPicks = True
 End Sub
 
-'Keys: t12 is template 12 and b5 is batch 5.
+'Keys: t12 is template 12, b5 is batch 5 and d7 is draft 7.
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim margin As Int = page.ContentMargin
 	Dim usable As Int = Width - 2 * margin
-	table.SetEmpty(Theme.IC_TRASH, Lang.T("The recycle bin is empty"), Lang.T("Deleted templates and batches come here, and you can restore them."))
-	table.AddFilterEmpty("template", Theme.IC_TEMPLATES, Lang.T("No deleted templates"), Lang.T("There are only batches in the recycle bin."))
-	table.AddFilterEmpty("batch", Theme.IC_BATCH, Lang.T("No deleted batches"), Lang.T("There are only templates in the recycle bin."))
+	table.SetEmpty(Theme.IC_TRASH, Lang.T("The recycle bin is empty"), Lang.T("Deleted templates, batches and drafts come here, and you can restore them."))
+	table.AddFilterEmpty("template", Theme.IC_TEMPLATES, Lang.T("No deleted templates"), Lang.T("The templates you delete come here."))
+	table.AddFilterEmpty("batch", Theme.IC_BATCH, Lang.T("No deleted batches"), Lang.T("The batches you delete come here."))
+	table.AddFilterEmpty("draft", Theme.IC_DRAFTS, Lang.T("No deleted drafts"), Lang.T("The drafts you delete come here."))
 	table.Columns.Clear
 	table.Columns.Add(Array As String(Lang.T("Name"), 50))
 	table.Columns.Add(Array As String(Lang.T("Type"), 24))
@@ -39,6 +40,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	table.Filters.Add(Array As String("", Lang.T("All")))
 	table.Filters.Add(Array As String("template", Lang.T("Templates")))
 	table.Filters.Add(Array As String("batch", Lang.T("Batches")))
+	table.Filters.Add(Array As String("draft", Lang.T("Drafts")))
 
 	Dim items As List
 	items.Initialize
@@ -50,7 +52,11 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim batches As List = Database.ListDeletedBatches
 	For i = 0 To batches.Size - 1
 		Dim b As Map = batches.Get(i)
-		items.Add(table.CreateItem("b" & b.Get("id"), Array As String(b.Get("name"), Lang.F("Batch: {1}", Lang.Documents(b.Get("total"))), WhenText(b.Get("deleted_at"))), "|batch|", DocumentStore.KindOf(b.Get("folder"), b.Get("file_name"))))
+		If "draft" = b.Get("status") Then
+			items.Add(table.CreateItem("d" & b.Get("id"), Array As String(b.Get("name"), Lang.F("Draft, people: {1}", b.Get("total")), WhenText(b.Get("deleted_at"))), "|draft|", TemplateLibrary.FormatOf(b.Get("file_name"))))
+		Else
+			items.Add(table.CreateItem("b" & b.Get("id"), Array As String(b.Get("name"), Lang.F("Batch: {1}", Lang.Documents(b.Get("total"))), WhenText(b.Get("deleted_at"))), "|batch|", DocumentStore.KindOf(b.Get("folder"), b.Get("file_name"))))
+		End If
 	Next
 	table.SetItems(items)
 	Dim used As Int = 0
@@ -116,7 +122,9 @@ Private Sub Ask_Empty (Value As Object)
 	Dim batches As List = Database.ListDeletedBatches
 	For i = 0 To batches.Size - 1
 		Dim b As Map = batches.Get(i)
-		keys.Add("b" & b.Get("id"))
+		Dim letter As String = "b"
+		If "draft" = b.Get("status") Then letter = "d"
+		keys.Add(letter & b.Get("id"))
 	Next
 	AskPurge(keys)
 End Sub
@@ -130,7 +138,7 @@ Private Sub AskPurge (Keys As List)
 	'Without batches there is no tick box, so the answer brings only the keys
 	Dim action As String = "Purge_Templates"
 	If choice <> "" Then action = "Purge_Items"
-	page.AskConfirmOption(Lang.T("Delete for good?"), Lang.F("Items: {1}. This cannot be undone.", Keys.Size), Lang.T("Delete for good"), choice, Me, action, Keys)
+	page.AskConfirmOption(Lang.T("Delete for good?"), Lang.F("Items: {1}. This cannot be undone.", Keys.Size), Lang.T("Delete for good"), choice, False, Me, action, Keys)
 End Sub
 
 Private Sub Purge_Templates (Keys As Object)
@@ -153,7 +161,7 @@ Private Sub Purge_Items (Keys As Object, WithDocuments As Boolean)
 				Next
 				Database.PurgeTemplate(id)
 			Else
-				If WithDocuments Then DocumentStore.DeleteDocuments(id, Database.GetBatch(id).Get("folder"))
+				If WithDocuments And key.StartsWith("b") Then DocumentStore.DeleteDocuments(id, Database.GetBatch(id).Get("folder"))
 				Database.PurgeBatch(id)
 			End If
 		Catch

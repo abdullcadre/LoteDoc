@@ -13,8 +13,8 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.6.1.**
-> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Deleted templates and batches can be recovered. There is no installable version yet.
+> **Project status: in development, version 0.7.0.**
+> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. There is no installable version yet.
 
 ![Home screen](docs/images/home.png)
 
@@ -94,11 +94,15 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 ![Step 4, list of documents](docs/images/step-4-documents.png)
 
+**Drafts.** *Save draft* keeps the template, the list, the corrections, the ticks and the output options. Continue later from the same step. Once the documents are generated, the batch moves to the history.
+
+![Drafts](docs/images/drafts.png)
+
 **History.** Each batch shows its folder, which opens with a click. The menu, also on right click, prints, hides or deletes it, or starts a new batch with the same template.
 
 ![History with the menu open](docs/images/history.png)
 
-**Recycle bin.** Restore templates and batches, or delete them for good. The documents in the folder are only deleted if you tick that option.
+**Recycle bin.** Restore templates, batches and drafts, or delete them for good. The documents in the folder are only deleted if you tick that option.
 
 ![Recycle bin](docs/images/recycle-bin.png)
 
@@ -141,11 +145,11 @@ The last column shows whether a feature already works, or the version it is plan
 | Images | Save as PNG | 1.0 |
 | File naming | Built from any field, for example name, course and number | Working |
 | History | Open, print, hide or delete past batches, and open their folder | Working |
-| Drafts | Save unfinished work and continue later | 1.1 |
+| Drafts | Save unfinished work and continue later | Working |
 | Print all | Joins the documents in one PDF for printing | Working |
 | Confirmation | Asks before deleting or losing work | Working |
 | Delivery list | A printed list of names with space for signatures | 1.1 |
-| Recycle bin | Recover deleted templates and batches | Working |
+| Recycle bin | Recover deleted templates, batches and drafts | Working |
 | Registration numbers | Automatic numbering of issued documents, such as `2026-001` | Working |
 | PIN and backups | Protects and preserves local data | 1.2 |
 
@@ -246,6 +250,7 @@ LoteDoc/
 │   ├── SecDocuments.bas      Generated documents: open and print
 │   ├── SecTemplates.bas      Template library section
 │   ├── SecEditor.bas         Template text editor
+│   ├── SecDrafts.bas         Drafts section
 │   ├── SecHistory.bas        History section
 │   ├── SecTrash.bas          Recycle bin section
 │   ├── SecSettings.bas       Settings section
@@ -308,8 +313,9 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] Four-step batch, PDF, ZIP, file names and print all (0.5.0)
 - [x] Search, filters and selection in every list, recycle bin, thumbnails and single PDF (0.6.0)
 - [x] New empty states, with the next step (0.6.1)
+- [x] Drafts (0.7.0)
 - [ ] 1.0: repeated names and PNG images on Windows
-- [ ] 1.1: drafts, delivery list and more printing options
+- [ ] 1.1: delivery list and more printing options
 - [ ] 1.2: PIN and backups
 - [ ] Portable Windows EXE
 - [ ] Android APK

@@ -144,9 +144,9 @@ Public Sub AddEmptyState (Parent As B4XView, Width As Int, Height As Int, Icon A
 	AddFloating(content, CreateFormatIcon("XLSX", 22dip), 22dip, middle + 76dip, centre - 30dip, 40dip)
 	AddFloating(content, CreateFormatIcon("PPTX", 22dip), 22dip, middle - 76dip, centre + 32dip, 40dip)
 
-	Dim main As B4XView = CreateCard(Theme.PRIMARY, Theme.PRIMARY, 16dip)
-	content.AddView(main, middle - 29dip, centre - 29dip, 58dip, 58dip)
-	main.AddView(CreateIcon(Icon, Theme.ROW_WHITE, 28dip), 15dip, 15dip, 28dip, 28dip)
+	Dim centreTile As B4XView = CreateCard(Theme.PRIMARY, Theme.PRIMARY, 16dip)
+	content.AddView(centreTile, middle - 29dip, centre - 29dip, 58dip, 58dip)
+	centreTile.AddView(CreateIcon(Icon, Theme.ROW_WHITE, 28dip), 15dip, 15dip, 28dip, 28dip)
 
 	Dim textWidth As Int = Min(400dip, Width - 32dip)
 	Dim y As Int = top + pictureHeight
@@ -324,6 +324,7 @@ Public Sub AddPills (Parent As B4XView, Target As Object, Action As String, Item
 End Sub
 
 'Two or more options side by side in the same box. Items is a list of Array As String(value, text, icon).
+'The icon is a number of Theme or the coloured icon of a format: PDF, PPTX, ZIP... or two of them: PDF+PPTX.
 Public Sub AddSegments (Parent As B4XView, Target As Object, Action As String, Items As List, Selected As String, Left As Int, Top As Int, ItemWidth As Int, Height As Int)
 	Dim box As B4XView = CreateCard(Theme.SurfaceSoft, Theme.Line, 10dip)
 	Parent.AddView(box, Left, Top, Items.Size * ItemWidth + 8dip, Height)
@@ -341,8 +342,16 @@ Public Sub AddSegments (Parent As B4XView, Target As Object, Action As String, I
 			row = Theme.RowAccent
 		End If
 		Dim p As B4XView = CreateClickable(Target, Action, item(0), back, hover, Theme.CLEAR, 7dip)
-		Dim icon As Int = item(2)
-		If item(1) = "" Then
+		Dim icon As Int = 0
+		If IsNumber(item(2)) Then icon = item(2)
+		If IsNumber(item(2)) = False Then
+			Dim formats() As String = Regex.Split("\+", item(2))
+			For f = 0 To formats.Length - 1
+				p.AddView(CreateFormatIcon(formats(f), 24dip), 12dip + f * 26dip, (Height - 32dip) / 2, 24dip, 24dip)
+			Next
+			Dim textLeft As Int = 18dip + formats.Length * 26dip
+			p.AddView(CreateLabel(item(1), 13, color, True, "CENTER", "LEFT"), textLeft, 0, ItemWidth - textLeft - 4dip, Height - 8dip)
+		Else If item(1) = "" Then
 			p.AddView(CreateIcon(icon, row, 18dip), (ItemWidth - 18dip) / 2, (Height - 26dip) / 2, 18dip, 18dip)
 		Else
 			p.AddView(CreateIcon(icon, row, 18dip), 14dip, (Height - 26dip) / 2, 18dip, 18dip)

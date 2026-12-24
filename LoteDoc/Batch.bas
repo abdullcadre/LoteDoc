@@ -14,6 +14,11 @@ Sub Class_Globals
 	Public People As List
 	Public Placeholders As List
 	Public ErrorText As String
+	'Draft this batch was saved in, or 0
+	Public DraftId As Int
+	Private DraftName As String
+	Private DraftAutoName As String
+	Private SavedState As String
 	Private Titles As Map
 	Private Sources As Map
 	Private Chosen As List
@@ -47,6 +52,7 @@ Public Sub Clear
 	Headings.Clear
 	Titles.Clear
 	People.Clear
+	ForgetDraft
 End Sub
 
 Public Sub HasTemplate As Boolean
@@ -363,8 +369,153 @@ End Sub
 Public Sub BatchName As String
 	Dim name As String = ""
 	If People.Size > 0 Then name = ValuesOf(PersonData(0), 1).GetDefault("evento", "")
-	If name = "" Then name = TemplateLibrary.DisplayName(Template)
+	If name = "" And HasTemplate Then name = TemplateLibrary.DisplayName(Template)
+	If name = "" Then name = ExcelFile
 	Return name
+End Sub
+#End Region
+
+#Region Drafts
+Public Sub HasContent As Boolean
+	Return HasTemplate Or People.Size > 0
+End Sub
+
+'True if there is something that is in neither the drafts nor the history.
+Public Sub HasUnsaved As Boolean
+	If HasResults Or HasContent = False Then Return False
+	Return CurrentState <> SavedState
+End Sub
+
+'The batch goes on, but is no longer connected to a draft.
+Public Sub ForgetDraft
+	DraftId = 0
+	DraftName = ""
+	DraftAutoName = ""
+	SavedState = ""
+End Sub
+
+Public Sub RenameDraft (Name As String)
+	DraftName = Name
+End Sub
+
+'Everything besides the people, as texts.
+Private Sub DraftOptions As Map
+	Dim m As Map
+	m.Initialize
+	m.Put("excel_file", ExcelFile)
+	m.Put("excel_folder", ExcelFolder)
+	Dim names As StringBuilder
+	names.Initialize
+	For i = 0 To Headings.Size - 1
+		If i > 0 Then names.Append("|")
+		names.Append(Headings.Get(i))
+		m.Put("title:" & Headings.Get(i), TitleOf(Headings.Get(i)))
+	Next
+	m.Put("headings", names.ToString)
+	For i = 0 To Placeholders.Size - 1
+		Dim name As String = Placeholders.Get(i)
+		m.Put("source:" & name, Sources.GetDefault(name, "common"))
+		If SourceOf(name) = "common" Then m.Put("common:" & name, CommonValue(name))
+	Next
+	Dim keys() As String = Array As String("output_format", "output_mode", "name_pattern")
+	For i = 0 To keys.Length - 1
+		Dim value As String = Database.GetSetting(keys(i), "")
+		If value <> "" Then m.Put("setting:" & keys(i), value)
+	Next
+	Return m
+End Sub
+
+Private Sub DraftPeople As List
+	Dim result As List
+	result.Initialize
+	For i = 0 To People.Size - 1
+		Dim p As Map
+		p.Initialize
+		p.Put("selected", 0)
+		If IsSelected(i) Then p.Put("selected", 1)
+		p.Put("data", mEngine.ToJson(PersonData(i)))
+		result.Add(p)
+	Next
+	Return result
+End Sub
+
+'Text that changes when anything worth saving changes.
+Private Sub CurrentState As String
+	Dim sb As StringBuilder
+	sb.Initialize
+	If HasTemplate Then sb.Append(Template.Get("id"))
+	sb.Append(mEngine.ToJson(DraftOptions))
+	Dim all As List = DraftPeople
+	For i = 0 To all.Size - 1
+		Dim p As Map = all.Get(i)
+		sb.Append(p.Get("selected")).Append(p.Get("data"))
+	Next
+	Return sb.ToString
+End Sub
+
+'Creates the draft or updates the one that is open. StepNumber: where to continue.
+Public Sub SaveDraft (StepNumber As Int) As Boolean
+	Dim automatic As String = BatchName
+	'A name given by the user stays
+	If DraftName = "" Or DraftName = DraftAutoName Then DraftName = automatic
+	DraftAutoName = automatic
+	Dim options As Map = DraftOptions
+	options.Put("step", StepNumber)
+	options.Put("auto_name", automatic)
+	Dim templateId As Int = 0
+	Dim templateFile As String = ""
+	If HasTemplate Then
+		templateId = Template.Get("id")
+		templateFile = Template.Get("file_name")
+	End If
+	Dim saved As Int = Database.SaveDraft(DraftId, DraftName, templateId, templateFile, mEngine.ToJson(options), DraftPeople)
+	If saved = 0 Then Return False
+	DraftId = saved
+	SavedState = CurrentState
+	Return True
+End Sub
+
+'Opens a draft in place of the current batch and returns the step where it was.
+'ErrorText says if its template no longer exists.
+Public Sub LoadDraft (Id As Int) As Int
+	Clear
+	Dim draft As Map = Database.GetBatch(Id)
+	Dim options As Map = mEngine.FromJson(draft.Get("options"))
+	ExcelFile = options.GetDefault("excel_file", "")
+	ExcelFolder = options.GetDefault("excel_folder", "")
+	Dim columns As String = options.GetDefault("headings", "")
+	If columns <> "" Then
+		Dim names() As String = Regex.Split("\|", columns)
+		For i = 0 To names.Length - 1
+			Headings.Add(names(i))
+			Titles.Put(names(i), options.GetDefault("title:" & names(i), names(i)))
+		Next
+	End If
+	For i = 0 To options.Size - 1
+		Dim key As String = options.GetKeyAt(i)
+		Dim value As String = options.GetValueAt(i)
+		If key.StartsWith("source:") Then Sources.Put(key.SubString(7), value)
+		If key.StartsWith("common:") And value <> "" Then SaveCommonValue(key.SubString(7), value)
+		If key.StartsWith("setting:") Then Database.SaveSetting(key.SubString(8), value)
+	Next
+	Dim saved As List = Database.ListDraftPeople(Id)
+	For i = 0 To saved.Size - 1
+		Dim p As Map = saved.Get(i)
+		AddPerson(mEngine.FromJson(p.Get("data")))
+		Dim ticked As Int = p.Get("selected")
+		SelectPerson(i, ticked = 1)
+	Next
+	Dim templateId As Int = draft.Get("template_id")
+	If templateId > 0 Then
+		Template = Database.GetTemplate(templateId)
+		ReloadTemplate
+		If HasTemplate = False And ErrorText = "" Then ErrorText = Lang.T("The template of this draft was deleted. Choose another one.")
+	End If
+	DraftId = Id
+	DraftName = draft.Get("name")
+	DraftAutoName = options.GetDefault("auto_name", "")
+	SavedState = CurrentState
+	Return options.GetDefault("step", 1)
 End Sub
 #End Region
 
@@ -499,6 +650,8 @@ Public Sub FinishGeneration (Mode As String) As Int
 	End If
 	If UsesNumber Then TemplateLibrary.SaveNextNumber(CurrentNumber)
 	Database.InsertBatch(BatchName, Template.Get("id"), Template.Get("file_name"), CurrentOutput, Results)
+	If DraftId > 0 Then Database.RemoveDraft(DraftId)
+	ForgetDraft
 	Return failed
 End Sub
 

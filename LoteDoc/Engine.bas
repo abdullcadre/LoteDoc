@@ -78,12 +78,55 @@ Public Sub ToJson (Values As Map) As String
 	Return native.RunMethod("toJson", Array(Values))
 End Sub
 
+'Reads what ToJson wrote: one level, only texts.
+Public Sub FromJson (Text As String) As Map
+	Dim result As Map
+	result.Initialize
+	Dim parts() As String = native.RunMethod("fromJson", Array(Text))
+	For i = 0 To parts.Length / 2 - 1
+		result.Put(parts(2 * i), parts(2 * i + 1))
+	Next
+	Return result
+End Sub
+
 'Documents are in Portuguese: 24 de Dezembro de 2026
 Public Sub LongDate (When As Long) As String
 	Return native.RunMethod("longDate", Array(When))
 End Sub
 
 #If Java
+//---- JSON with one level: returns key, value, key, value...
+public static String[] fromJson(String json) {
+	java.util.ArrayList<String> out = new java.util.ArrayList<String>();
+	int i = 0, n = json == null ? 0 : json.length();
+	while (i < n) {
+		if (json.charAt(i) != '"') { i++; continue; }
+		StringBuilder sb = new StringBuilder();
+		i++;
+		while (i < n && json.charAt(i) != '"') {
+			char c = json.charAt(i);
+			if (c == '\\' && i + 1 < n) {
+				i++;
+				c = json.charAt(i);
+				if (c == 'n') c = '\n';
+				else if (c == 'r') c = '\r';
+				else if (c == 't') c = '\t';
+				else if (c == 'b') c = '\b';
+				else if (c == 'f') c = '\f';
+				else if (c == 'u' && i + 4 < n) {
+					c = (char) Integer.parseInt(json.substring(i + 1, i + 5), 16);
+					i += 4;
+				}
+			}
+			sb.append(c);
+			i++;
+		}
+		i++;
+		out.add(sb.toString());
+	}
+	return out.toArray(new String[0]);
+}
+
 //---- ZIP files (DOCX, PPTX and XLSX are ZIP files with XML inside)
 private static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
 	java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();

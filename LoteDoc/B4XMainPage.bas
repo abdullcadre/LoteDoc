@@ -31,6 +31,7 @@ Sub Class_Globals
 	Private SectionAbout As SecAbout
 	Private SectionDocuments As SecDocuments
 	Private SectionTrash As SecTrash
+	Private SectionDrafts As SecDrafts
 	Private Printer As PrintJob
 	Private ThumbPlaces As Map
 	Private ThumbAsked As Map
@@ -82,6 +83,7 @@ Private Sub B4XPage_Created (Root1 As B4XView)
 	SectionHistory.Initialize(kit, Me)
 	SectionHome.Initialize(kit, Me, cards)
 	SectionTrash.Initialize(kit, Me)
+	SectionDrafts.Initialize(kit, Me)
 	Printer.Initialize(kit, Me)
 	ThumbPlaces.Initialize
 	ThumbAsked.Initialize
@@ -231,7 +233,7 @@ Private Sub ShowSide (Visible As Boolean)
 	pnlSide.Visible = (Not(Compact) Or Visible)
 End Sub
 
-Private Sub UpdateSide
+Public Sub UpdateSide
 	Dim selected As String = CurrentSection
 	If selected = "editor" Then selected = "templates"
 	If selected = "documents" Then selected = "history"
@@ -327,11 +329,11 @@ End Sub
 
 'Asks before something that cannot be undone. If the user agrees, calls Action of Target with Value.
 Public Sub AskConfirm (Title As String, Text As String, YesText As String, Target As Object, Action As String, Value As Object)
-	AskConfirmOption(Title, Text, YesText, "", Target, Action, Value)
+	AskConfirmOption(Title, Text, YesText, "", False, Target, Action, Value)
 End Sub
 
 'With OptionText there is also a tick box, and Action receives (Value, ticked).
-Public Sub AskConfirmOption (Title As String, Text As String, YesText As String, OptionText As String, Target As Object, Action As String, Value As Object)
+Public Sub AskConfirmOption (Title As String, Text As String, YesText As String, OptionText As String, Ticked As Boolean, Target As Object, Action As String, Value As Object)
 	Dim w As Int = DialogWidth(440dip)
 	Dim extra As Int = 0
 	If OptionText <> "" Then extra = 44dip
@@ -345,16 +347,17 @@ Public Sub AskConfirmOption (Title As String, Text As String, YesText As String,
 	choice.Put("action", Action)
 	choice.Put("value", Value)
 	If OptionText <> "" Then
-		choice.Put("ticked", False)
+		choice.Put("ticked", Ticked)
 		Dim option As B4XView = kit.CreateClickable(Me, "Toggle_Option", choice, Theme.Surface, Theme.SurfaceSoft, Theme.CLEAR, 8dip)
 		box.AddView(option, 18dip, 132dip, w - 36dip, 40dip)
-		Dim ticked As B4XView = kit.CreateIcon(Theme.IC_CHECKED, Theme.RowAccent, 20dip)
-		option.AddView(ticked, 6dip, 10dip, 20dip, 20dip)
-		ticked.Visible = False
+		Dim mark As B4XView = kit.CreateIcon(Theme.IC_CHECKED, Theme.RowAccent, 20dip)
+		option.AddView(mark, 6dip, 10dip, 20dip, 20dip)
+		mark.Visible = Ticked
 		Dim empty As B4XView = kit.CreateIcon(Theme.IC_SQUARE, Theme.ROW_GREY, 20dip)
 		option.AddView(empty, 6dip, 10dip, 20dip, 20dip)
+		empty.Visible = Not(Ticked)
 		option.AddView(kit.CreateLabel(OptionText, 14, Theme.TextMain, False, "CENTER", "LEFT"), 36dip, 0, w - 80dip, 40dip)
-		choice.Put("ticked_icon", ticked)
+		choice.Put("ticked_icon", mark)
 		choice.Put("empty_icon", empty)
 	End If
 	box.AddView(kit.CreateButton(Me, "Close_Dialog", "", Lang.T("Cancel"), -1, "outline", 110dip, 42dip), w - 312dip, 146dip + extra, 110dip, 42dip)
@@ -429,15 +432,10 @@ Public Sub Redraw
 			SectionAbout.Show(pnlContent, w, h)
 		Case "trash"
 			SectionTrash.Show(pnlContent, w, h)
+		Case "drafts"
+			SectionDrafts.Show(pnlContent, w, h)
 		Case "documents"
 			SectionDocuments.Show(pnlContent, w, h)
-		Case Else
-			Dim area As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-			pnlContent.AddView(area, ContentMargin, 0, w - 2 * ContentMargin, h - 12dip)
-			Dim choices As List
-			choices.Initialize
-			choices.Add(Array As Object(Me, "New_Batch", "", Lang.T("New batch"), Theme.IC_PLUS, "primary"))
-			kit.AddEmptyState(area, area.Width, area.Height, Theme.IC_DRAFTS, Lang.T("Drafts are still being built"), Lang.T("Soon you will be able to save an unfinished batch here and continue later."), choices)
 	End Select
 	'So no field starts selected
 	pnlContent.RequestFocus
@@ -629,6 +627,8 @@ Private Sub Window_Button (Value As Object)
 				AskConfirm(Lang.T("Close LoteDoc?"), Lang.T("The documents are still being generated and will be lost."), Lang.T("Close"), Me, "Close_Window", "")
 			Else If CurrentSection = "editor" And SectionEditor.HasChanges Then
 				AskConfirm(Lang.T("Close LoteDoc?"), Lang.T("The changes to the template were not saved."), Lang.T("Close"), Me, "Close_Window", "")
+			Else If SectionBatch.HasWork Then
+				AskConfirmOption(Lang.T("Close LoteDoc?"), Lang.T("The current batch is not finished."), Lang.T("Close"), Lang.T("Keep the current one in Drafts"), True, Me, "Leave_Batch", "close")
 			Else
 				Window.CloseWindow
 			End If
@@ -713,10 +713,62 @@ Private Sub New_Batch (Value As Object)
 	If SectionBatch.IsGenerating Then
 		OpenSection("batch")
 	Else If SectionBatch.HasWork Then
-		AskConfirm(Lang.T("Start a new batch?"), Lang.T("The template, the list and the corrections of the current batch are lost."), Lang.T("Start again"), Me, "Clear_Batch", "")
+		AskConfirmOption(Lang.T("Start a new batch?"), Lang.T("The current batch is not finished."), Lang.T("Start again"), Lang.T("Keep the current one in Drafts"), True, Me, "Leave_Batch", "new")
 	Else
 		Clear_Batch("")
 	End If
+End Sub
+
+Public Sub IsGenerating As Boolean
+	Return SectionBatch.IsGenerating
+End Sub
+
+'Opens a draft, asking first what to do with the current batch.
+Public Sub OpenDraft (Id As Int)
+	If SectionBatch.IsGenerating Or mBatch.DraftId = Id Then
+		OpenSection("batch")
+	Else If SectionBatch.HasWork Then
+		AskConfirmOption(Lang.T("Open this draft?"), Lang.T("The current batch is not finished."), Lang.T("Open"), Lang.T("Keep the current one in Drafts"), True, Me, "Leave_Batch", Id)
+	Else
+		ShowDraft(Id)
+	End If
+End Sub
+
+Private Sub ShowDraft (Id As Int)
+	SectionBatch.OpenDraft(Id)
+	Dim problem As String = mBatch.ErrorText
+	OpenSection("batch")
+	If problem <> "" Then ShowToast(problem)
+End Sub
+
+'Value: new, close, or the id of the draft to open.
+Private Sub Leave_Batch (Value As Object, Save As Boolean)
+	If Save Then
+		If SectionBatch.SaveDraft = False Then
+			ShowToast(Lang.T("The draft could not be saved."))
+			Return
+		End If
+	End If
+	Dim wanted As String = Value
+	Select wanted
+		Case "new"
+			Clear_Batch("")
+		Case "close"
+			#If B4J
+			Window.CloseWindow
+			#End If
+		Case Else
+			ShowDraft(wanted)
+	End Select
+End Sub
+
+'After deleting or renaming a draft that is open.
+Public Sub DraftDeleted (Id As Int)
+	If mBatch.DraftId = Id Then mBatch.ForgetDraft
+End Sub
+
+Public Sub DraftRenamed (Id As Int, Name As String)
+	If mBatch.DraftId = Id Then mBatch.RenameDraft(Name)
 End Sub
 
 Private Sub Clear_Batch (Value As Object)
