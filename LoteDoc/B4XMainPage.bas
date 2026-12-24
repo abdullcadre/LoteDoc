@@ -623,20 +623,26 @@ Private Sub Window_Button (Value As Object)
 		Case "maximize"
 			Window.ToggleMaximize
 		Case "close"
-			If SectionBatch.IsGenerating Then
-				AskConfirm(Lang.T("Close LoteDoc?"), Lang.T("The documents are still being generated and will be lost."), Lang.T("Close"), Me, "Close_Window", "")
-			Else If CurrentSection = "editor" And SectionEditor.HasChanges Then
-				AskConfirm(Lang.T("Close LoteDoc?"), Lang.T("The changes to the template were not saved."), Lang.T("Close"), Me, "Close_Window", "")
-			Else If SectionBatch.HasWork Then
-				AskConfirmOption(Lang.T("Close LoteDoc?"), Lang.T("The current batch is not finished."), Lang.T("Close"), Lang.T("Keep the current one in Drafts"), True, Me, "Leave_Batch", "close")
-			Else
-				Window.CloseWindow
-			End If
+			Ask_Close("")
 	End Select
 End Sub
 #End If
 
 #If B4J
+'Always asks, and says what would be lost.
+Private Sub Ask_Close (Value As Object)
+	Dim title As String = Lang.T("Close LoteDoc?")
+	If SectionBatch.IsGenerating Then
+		AskConfirm(title, Lang.T("The documents are still being generated and will be lost."), Lang.T("Close"), Me, "Close_Window", "")
+	Else If CurrentSection = "editor" And SectionEditor.HasChanges Then
+		AskConfirm(title, Lang.T("The changes to the template were not saved."), Lang.T("Close"), Me, "Close_Window", "")
+	Else If SectionBatch.HasWork Then
+		AskConfirmOption(title, Lang.T("The current batch is not finished."), Lang.T("Close"), Lang.T("Keep the current one in Drafts"), True, Me, "Leave_Batch", "close")
+	Else
+		AskConfirm(title, Lang.T("Everything is saved."), Lang.T("Close"), Me, "Close_Window", "")
+	End If
+End Sub
+
 Private Sub Close_Window (Value As Object)
 	Window.CloseWindow
 End Sub

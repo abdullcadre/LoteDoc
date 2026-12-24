@@ -10,7 +10,8 @@ Sub Class_Globals
 	Private native As JavaObject
 End Sub
 
-'The page receives Drag_State(True/False) and Drag_Files(paths, one per line).
+'The page receives Drag_State(True/False), Drag_Files(paths, one per line) and Ask_Close(""),
+'also when Windows closes the window, as with Alt+F4 or from the taskbar.
 Public Sub Initialize (MainForm As Form, Page As Object)
 	mPage = Page
 	MainForm.Stylesheets.Add(File.GetUri(File.DirAssets, "lotedoc.css"))
@@ -36,8 +37,13 @@ Public Sub ToggleMaximize
 	native.RunMethod("toggleMaximize", Null)
 End Sub
 
+'Closes without asking.
 Public Sub CloseWindow
 	native.RunMethod("closeWindow", Null)
+End Sub
+
+Private Sub Window_Closing
+	CallSub2(mPage, "Ask_Close", "")
 End Sub
 
 Private Sub Window_Drag (Inside As Boolean)
@@ -55,6 +61,7 @@ private boolean maximized;
 private double oldX, oldY, oldW, oldH;
 private double dx, dy;
 private int edge;
+private boolean closing;
 private javafx.scene.robot.Robot robot;
 private double startX, startY, startW, startH, mouseX, mouseY;
 private static final double EDGE = 6, RADIUS = 28, MIN_W = 980, MIN_H = 640;
@@ -78,6 +85,12 @@ public void setup(Object form) {
 	stage.setWidth(stage.getWidth());
 	stage.setHeight(stage.getHeight());
 
+	stage.addEventFilter(javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST, e -> {
+		if (closing) return;
+		e.consume();
+		stage.setIconified(false);
+		ba.raiseEventFromUI(this, "window_closing");
+	});
 	scene.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_MOVED, e -> {
 		edge = maximized ? 0 : edgeAt(e.getSceneX(), e.getSceneY(), scene.getWidth(), scene.getHeight());
 		scene.setCursor(cursorFor(edge));
@@ -238,6 +251,7 @@ public void toggleMaximize() {
 public void minimize() { stage.setIconified(true); }
 
 public void closeWindow() {
+	closing = true;
 	stage.fireEvent(new javafx.stage.WindowEvent(stage, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST));
 }
 #End If
