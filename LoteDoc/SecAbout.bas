@@ -8,11 +8,18 @@ Version=9.85
 Sub Class_Globals
 	Private kit As UIKit
 	Private page As B4XMainPage
+	Private pnlVersion As B4XView
+	#If B4J
+	Private updates As UpdateCheck
+	#End If
 End Sub
 
 Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage)
 	kit = mKit
 	page = mPage
+	#If B4J
+	updates.Initialize(Me)
+	#End If
 End Sub
 
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
@@ -26,23 +33,73 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	c.AddView(kit.CreateLabel("LoteDoc", 22, Theme.TextMain, False, "CENTER", "LEFT"), 82dip, 0, usable - 100dip, 84dip)
 
 	DrawLine(c, 84dip, usable)
-	c.AddView(kit.CreateIcon(Theme.IC_OK, Theme.RowAccent, 22dip), 33dip, 105dip, 22dip, 22dip)
-	c.AddView(kit.CreateLabel(Lang.F("Version {1}", Theme.APP_VERSION), 14, Theme.TextMain, False, "BOTTOM", "LEFT"), 82dip, 90dip, usable - 100dip, 25dip)
-	c.AddView(kit.CreateLabel(Lang.T("Works without internet. Everything stays on this computer."), 13, Theme.TextMuted, False, "TOP", "LEFT"), 82dip, 117dip, usable - 100dip, 24dip)
+	pnlVersion = kit.CreatePanel(Theme.CLEAR)
+	c.AddView(pnlVersion, 1dip, 85dip, usable - 2dip, 62dip)
+	#If B4J
+	updates.Check
+	#End If
+	DrawVersion
 
 	DrawLink(c, 148dip, usable, Lang.T("Developer's portfolio"), Theme.AUTHOR_SITE, Theme.IC_EXTERNAL, False)
 	DrawLink(c, 212dip, usable, "LinkedIn", Theme.AUTHOR_LINKEDIN, Theme.IC_EXTERNAL, False)
 	DrawLink(c, 276dip, usable, Lang.T("Report a problem"), "mailto:" & Theme.AUTHOR_EMAIL & "?subject=LoteDoc%20" & Theme.APP_VERSION, Theme.IC_MAIL, True)
 
 	Dim n As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-	content.AddView(n, margin, 356dip, usable, 124dip)
+	content.AddView(n, margin, 356dip, usable, 148dip)
 	n.AddView(kit.CreateLabel("LoteDoc", 14, Theme.TextMain, False, "CENTER", "LEFT"), 22dip, 14dip, usable - 44dip, 24dip)
 	n.AddView(kit.CreateLabel(Lang.F("Developed by {1}, 2026.", Theme.AUTHOR_NAME) & " " & Theme.AUTHOR_EMAIL, 14, Theme.TextMuted, False, "CENTER", "LEFT"), 22dip, 38dip, usable - 44dip, 24dip)
+	n.AddView(kit.CreateLabel(Lang.T("Works without internet. Your data stays on this computer."), 14, Theme.TextMuted, False, "CENTER", "LEFT"), 22dip, 62dip, usable - 44dip, 24dip)
 	Dim icons As B4XView = kit.CreateClickable(Me, "Open_Link", "https://lucide.dev", Theme.CLEAR, Theme.SurfaceHover, Theme.CLEAR, 6dip)
-	n.AddView(icons, 14dip, 78dip, 220dip, 30dip)
+	n.AddView(icons, 14dip, 102dip, 220dip, 30dip)
 	icons.AddView(kit.CreateLabel(Lang.T("Icons: Lucide (ISC)"), 14, Theme.Accent, False, "CENTER", "LEFT"), 8dip, 0, 204dip, 30dip)
-	Host.AddView(kit.CreateScroll(content, Width, 492dip), 0, 0, Width, Height)
+	Host.AddView(kit.CreateScroll(content, Width, 516dip), 0, 0, Width, Height)
 End Sub
+
+'The version, and whether there is a newer one.
+Private Sub DrawVersion
+	pnlVersion.RemoveAllViews
+	Dim width As Int = pnlVersion.Width
+	Dim icon As Int = Theme.IC_OK
+	Dim row As Int = Theme.RowAccent
+	Dim text As String = ""
+	#If B4J
+	Select updates.State
+		Case "checking"
+			text = Lang.T("Checking for updates...")
+			icon = Theme.IC_REFRESH
+			row = Theme.ROW_GREY
+		Case "current"
+			text = Lang.T("LoteDoc is up to date.")
+		Case "new"
+			text = Lang.F("There is a new version: {1}", updates.Latest)
+			icon = Theme.IC_WARNING
+			Dim download As B4XView = kit.CreateButton(Me, "Open_Link", Theme.RELEASES_PAGE, Lang.T("Download"), Theme.IC_EXTERNAL, "primary", 136dip, 40dip)
+			pnlVersion.AddView(download, width - 156dip, 11dip, 136dip, 40dip)
+		Case "none"
+			text = Lang.T("No version has been published yet.")
+		Case Else
+			text = Lang.T("Could not check for updates. You can go on working without internet.")
+			icon = Theme.IC_WARNING
+			row = Theme.ROW_GREY
+			Dim again As B4XView = kit.CreateIconButton(Me, "Check_Again", "", Theme.IC_REFRESH, Theme.RowText, Theme.SurfaceHover, 38dip, 38dip)
+			pnlVersion.AddView(kit.Tip(again, Lang.T("Check again")), width - 53dip, 12dip, 38dip, 38dip)
+	End Select
+	#End If
+	pnlVersion.AddView(kit.CreateIcon(icon, row, 22dip), 32dip, 20dip, 22dip, 22dip)
+	pnlVersion.AddView(kit.CreateLabel(Lang.F("Version {1}", Theme.APP_VERSION), 14, Theme.TextMain, False, "BOTTOM", "LEFT"), 81dip, 5dip, width - 250dip, 25dip)
+	pnlVersion.AddView(kit.CreateLabel(text, 13, Theme.TextMuted, False, "TOP", "LEFT"), 81dip, 32dip, width - 250dip, 24dip)
+End Sub
+
+#If B4J
+Private Sub Update_Changed (Value As Object)
+	If page.IsShowing("about") Then DrawVersion
+End Sub
+
+Private Sub Check_Again (Value As Object)
+	updates.Check
+	DrawVersion
+End Sub
+#End If
 
 Private Sub DrawLine (Parent As B4XView, Top As Int, Width As Int)
 	Parent.AddView(kit.CreatePanel(Theme.Line), 1dip, Top, Width - 2dip, 1dip)

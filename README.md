@@ -9,11 +9,11 @@
 
 # LoteDoc
 
-LoteDoc fills in certificates, letters, invitations, statements and badges in bulk. You choose a template, choose an Excel list, and it produces one finished document per person. It is designed to work without an internet connection.
+LoteDoc fills in certificates, letters, invitations, statements and badges in bulk. You choose a template, choose an Excel list, and it produces one finished document per person. It works without an internet connection; the only thing it asks the internet, when you open *About*, is whether there is a newer version.
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.8.2.**
+> **Project status: in development, version 0.9.0.**
 > Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. There is no installable version yet.
 
 ![Home screen](docs/images/home.png)
@@ -147,6 +147,7 @@ The last column shows whether a feature already works, or the version it is plan
 | History | Open, print, hide or delete past batches, and open their folder | Working |
 | Drafts | Save unfinished work and continue later | Working |
 | Print all | Joins the documents in one PDF for printing | Working |
+| Updates | *About* says whether there is a newer version and opens its page | Working |
 | Confirmation | Asks before closing, deleting or losing work | Working |
 | Delivery list | A printed list of names with space for signatures | 1.1 |
 | Recycle bin | Recover deleted templates, batches and drafts | Working |
@@ -269,6 +270,7 @@ LoteDoc/
 │   ├── DocumentStore.bas     Finds and deletes the documents of a batch
 │   ├── Database.bas          SQLite access and database schema
 │   ├── TemplateLibrary.bas   Template files: included and imported
+│   ├── UpdateCheck.bas       Windows only: asks GitHub for the latest version
 │   ├── DesktopWindow.bas     Windows only: custom window, drag and drop
 │   ├── B4J/LoteDoc.b4j       Windows project
 │   ├── B4A/LoteDoc.b4a       Android project
@@ -294,7 +296,16 @@ The code is in English. Portuguese interface texts are in `Shared Files/lang_pt.
 
 The release builds are planned as follows:
 
-**Windows (EXE).** In B4J, use *Project > Build Standalone Package*. This bundles the Java runtime, so users do not need to install Java. The program runs from its own folder.
+**Windows (EXE).** In B4J, use *Project > Build Standalone Package*. This bundles the Java runtime, so users do not need to install Java. The result is in `LoteDoc/B4J/Objects/temp/build`: the whole folder is the program, not only `LoteDoc.exe`.
+
+**Publishing a version on GitHub.**
+
+1. Change `APP_VERSION` in `Theme.bas`, for example to `1.0.0`, then commit and push.
+2. Build the package and compress the contents of the `build` folder as `LoteDoc-1.0.0-windows.zip`. Do this before opening the program there, or delete its `Data` folder first, so that your own data is not published.
+3. On GitHub, open *Releases > Draft a new release*. Create the tag `v1.0.0`, with the same number as `APP_VERSION`.
+4. Attach the ZIP, leave *Set as a pre-release* unticked and publish.
+
+The app compares its own `APP_VERSION` with the tag of the latest release. The repository must be public, because the app does not sign in. To update, close LoteDoc and extract the new ZIP over the same folder; the `Data` folder is kept.
 
 **Android (APK).** Open `LoteDoc/B4A/LoteDoc.b4a` in B4A, select *Release*, and compile with the project's signing key.
 
@@ -317,6 +328,7 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] New empty states, with the next step (0.6.1)
 - [x] Drafts (0.7.0)
 - [x] Visual template editor (0.8.0)
+- [x] Check for new versions (0.9.0)
 - [ ] 1.0: repeated names and PNG images on Windows
 - [ ] 1.1: delivery list and more printing options
 - [ ] 1.2: PIN and backups
@@ -326,7 +338,7 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 
 ## Privacy
 
-LoteDoc is designed to keep participant data on the device, in a local SQLite file. It needs no account and no server. Do not commit real participant lists or generated documents to this repository.
+LoteDoc is designed to keep participant data on the device, in a local SQLite file. It needs no account and no server. *About* asks GitHub for the number of the latest version and sends no user data. Do not commit real participant lists or generated documents to this repository.
 
 ## Author and ownership
 

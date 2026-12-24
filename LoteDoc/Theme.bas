@@ -6,7 +6,7 @@ Version=9.85
 @EndOfDesignText@
 'Colours, icon positions and fixed data. Change them here and the whole app follows.
 Sub Process_Globals
-	Public Const APP_VERSION As String = "0.8.2"
+	Public Const APP_VERSION As String = "0.9.0"
 
 	'Set by Apply; different in the light and dark themes
 	Public Dark As Boolean
@@ -107,6 +107,8 @@ Sub Process_Globals
 	Public Const COLOR_STAR As Int = 4
 	Public Const COLOR_TRASH As Int = 5
 
+	'Latest version published on GitHub. The tag must be like v1.0.0
+	Public Const RELEASES_PAGE As String = "https://github.com/abdullcadre/LoteDoc/releases/latest"
 	Public Const AUTHOR_NAME As String = "Abdul Cadre"
 	Public Const AUTHOR_SITE As String = "https://abdullcadre.github.io/"
 	Public Const AUTHOR_LINKEDIN As String = "https://www.linkedin.com/in/abdullcadre"

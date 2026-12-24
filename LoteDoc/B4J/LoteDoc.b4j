@@ -1,6 +1,5 @@
 ﻿AppType=JavaFX
 Build1=Default,mz.lotedoc.desktop
-File1=carta_convite.docx
 File10=ic_historico.png
 File11=ic_inicio.png
 File12=ic_lixo.png
@@ -11,7 +10,7 @@ File16=ic_rascunhos.png
 File17=icones.png
 File18=icons.png
 File19=lang_pt.txt
-File2=certificado_formacao.html
+File1=carta_convite.docx
 File20=lotedoc.css
 File21=lotedoc.png
 File22=MainPage.bjl
@@ -22,17 +21,17 @@ File26=thumb_certificado_orador.png
 File27=thumb_certificado_participacao.png
 File28=thumb_comunicado.png
 File29=thumb_convite_cerimonia.png
-File3=certificado_orador.pptx
+File2=certificado_formacao.html
 File30=thumb_cracha_participante.png
 File31=thumb_declaracao_presenca.png
 File32=thumb_mencao_honrosa.png
+File3=certificado_orador.pptx
 File4=certificado_participacao.pptx
 File5=comunicado.docx
 File6=convite_cerimonia.html
 File7=cracha_participante.html
 File8=declaracao_presenca.docx
 File9=ic_definicoes.png
-FileGroup1=New Group
 FileGroup10=Default Group
 FileGroup11=Default Group
 FileGroup12=Default Group
@@ -43,7 +42,7 @@ FileGroup16=Default Group
 FileGroup17=Default Group
 FileGroup18=New Group
 FileGroup19=New Group
-FileGroup2=New Group
+FileGroup1=New Group
 FileGroup20=New Group
 FileGroup21=New Group
 FileGroup22=New Group
@@ -54,10 +53,11 @@ FileGroup26=New Group
 FileGroup27=New Group
 FileGroup28=New Group
 FileGroup29=New Group
-FileGroup3=New Group
+FileGroup2=New Group
 FileGroup30=New Group
 FileGroup31=New Group
 FileGroup32=New Group
+FileGroup3=New Group
 FileGroup4=New Group
 FileGroup5=New Group
 FileGroup6=New Group
@@ -70,7 +70,6 @@ Library2=jfx
 Library3=b4xpages
 Library4=jsql
 Library5=javaobject
-Module1=|relative|..\B4XMainPage
 Module10=|relative|..\PrintJob
 Module11=|relative|..\SecAbout
 Module12=|relative|..\SecBatch
@@ -81,12 +80,14 @@ Module16=|relative|..\SecHistory
 Module17=|relative|..\SecHome
 Module18=|relative|..\SecSettings
 Module19=|relative|..\SecTemplates
-Module2=|relative|..\Batch
+Module1=|relative|..\B4XMainPage
 Module20=|relative|..\SecTrash
 Module21=|relative|..\TemplateCards
 Module22=|relative|..\TemplateLibrary
 Module23=|relative|..\Theme
 Module24=|relative|..\UIKit
+Module25=|relative|..\UpdateCheck
+Module2=|relative|..\Batch
 Module3=|relative|..\Database
 Module4=|relative|..\DataList
 Module5=|relative|..\DesktopWindow
@@ -96,7 +97,7 @@ Module8=|relative|..\Lang
 Module9=|relative|..\PdfTools
 NumberOfFiles=32
 NumberOfLibraries=5
-NumberOfModules=24
+NumberOfModules=25
 Version=10.7
 @EndOfDesignText@
 #Region Project Attributes 
@@ -106,6 +107,11 @@ Version=10.7
 
 'SQLite driver, included with B4J
 #AdditionalJar: sqlite-jdbc-3.7.2
+
+'Project > Build Standalone Package. The icon path starts in the Objects folder.
+#PackagerProperty: ExeName = LoteDoc
+#PackagerProperty: IconFile = ..\..\..\Assets\Icons\windows\lotedoc.ico
+#PackagerProperty: IncludedModules = jdk.crypto.ec, jdk.charsets
 
 Sub Process_Globals
 	Private fx As JFX

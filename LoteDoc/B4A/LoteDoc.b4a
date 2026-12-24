@@ -78,8 +78,8 @@ Version=10.6
 @EndOfDesignText@
 #Region  Project Attributes 
 	#ApplicationLabel: LoteDoc
-	#VersionCode: 12
-	#VersionName: 0.8.2
+	#VersionCode: 13
+	#VersionName: 0.9.0
 	'SupportedOrientations possible values: unspecified, landscape or portrait.
 	#SupportedOrientations: portrait
 	#EdgeToEdgeOldDevices: True
