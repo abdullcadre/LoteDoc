@@ -417,7 +417,11 @@ private static boolean makeThumbnail(java.io.File file, String format, java.io.F
 
 private static void run(java.util.List<String> command, java.io.File result) throws Exception {
 	Process p = start(command);
-	if (!p.waitFor(90, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+	if (!p.waitFor(90, java.util.concurrent.TimeUnit.SECONDS)) {
+		//soffice.exe starts soffice.bin, which would stay open
+		p.descendants().forEach(c -> c.destroyForcibly());
+		p.destroyForcibly();
+	}
 	for (int i = 0; i < 30 && result.length() == 0; i++) Thread.sleep(100);
 }
 

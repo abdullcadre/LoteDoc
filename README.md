@@ -13,7 +13,7 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.8.0.**
+> **Project status: in development, version 0.8.1.**
 > Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. There is no installable version yet.
 
 ![Home screen](docs/images/home.png)
@@ -82,9 +82,9 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 **2. Data.** Each field shows where its value comes from. Anything missing from the Excel file, such as the institution or who signs, is typed once for everyone and remembered.
 
-![Step 2, fields](docs/images/step-2-data.png)
-
 ![Step 2, participants](docs/images/step-2-participants.png)
+
+![Step 2, fields](docs/images/step-2-data.png)
 
 **3. Output.** *One PDF* puts everyone in the same file, one after the other.
 

@@ -14,7 +14,7 @@ Sub Class_Globals
 	Private pdf As PdfTools
 	#End If
 	Private CurrentStep As Int = 1
-	Private CurrentTab As String = "fields"
+	Private CurrentTab As String = "people"
 	Private pnlAction As B4XView
 	Private lblExample As B4XView
 	Private people As DataList
@@ -54,7 +54,7 @@ End Sub
 'Back to the first step, after choosing another template or list.
 Public Sub Restart
 	CurrentStep = 1
-	CurrentTab = "fields"
+	CurrentTab = "people"
 	people.ResetView
 End Sub
 
@@ -270,10 +270,7 @@ Private Sub Next_Step (Value As Object)
 		End If
 		Return
 	End If
-	If CurrentStep = 1 Then
-		CurrentTab = "people"
-		If mBatch.ObstacleFields <> "" Then CurrentTab = "fields"
-	End If
+	If CurrentStep = 1 Then CurrentTab = "people"
 	CurrentStep = CurrentStep + 1
 	page.Redraw
 End Sub
@@ -417,8 +414,8 @@ End Sub
 Private Sub DrawData (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int, HostWidth As Int)
 	Dim tabs As List
 	tabs.Initialize
-	tabs.Add(Array As String("fields", Lang.F("Fields ({1})", mBatch.Placeholders.Size)))
 	tabs.Add(Array As String("people", Lang.F("Participants ({1})", mBatch.People.Size)))
+	tabs.Add(Array As String("fields", Lang.F("Fields ({1})", mBatch.Placeholders.Size)))
 	kit.AddPills(Host, Me, "Set_Tab", tabs, CurrentTab, Left, Top + 1dip, 146dip)
 	If CurrentTab = "people" Then
 		Host.AddView(kit.CreateButton(Me, "Add_Person", "", Lang.T("Add"), Theme.IC_ADD_PERSON, "soft", 112dip, 38dip), Left + Width - 112dip, Top, 112dip, 38dip)
