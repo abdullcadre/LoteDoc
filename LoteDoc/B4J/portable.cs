@@ -1,6 +1,7 @@
 ﻿// Objects\LoteDoc.exe: the whole program in one file, for the GitHub release.
 // The first time, it puts the program in a folder called "LoteDoc Portable" beside itself, and opens it. After that it only opens it.
 // The batches and templates stay in that folder (bin\Data), also when a newer version is opened in the same place.
+// LoteDoc.exe --update <process> <folder>: used by the Update button. Waits for that process to end and replaces the program in that folder.
 // Compiled by brand-exe.ps1, which writes the version and adds app.zip.
 using System;
 using System.Diagnostics;
@@ -28,25 +29,34 @@ static class Portable {
     static string T(string english, string portuguese) { return pt ? portuguese : english; }
 
     [STAThread]
-    static int Main() {
+    static int Main(string[] args) {
         SetProcessDPIAware();
         Application.EnableVisualStyles();
         // A second click while the files are being written waits for the first one
         using (Mutex one = new Mutex(false, "LoteDocPortable")) {
             try { one.WaitOne(); } catch (AbandonedMutexException) { }
             try {
-                string home = Home();
+                bool update = args.Length == 3 && args[0] == "--update";
+                string home = update ? args[2] : Home();
+                if (update) WaitFor(int.Parse(args[1]));
+                // Two lines: the build, different every time, so that a new file always replaces the program of an older one;
+                // and the version, so that an old file opened by mistake does not replace a newer program
                 string mark = Path.Combine(home, "portable.txt");
-                // Different in every build, so a new file always replaces the program of an older one
                 string build = typeof(Portable).Module.ModuleVersionId.ToString();
-                if (!File.Exists(mark) || File.ReadAllText(mark).Trim() != build) {
+                Version mine = Assembly.GetExecutingAssembly().GetName().Version;
+                string[] there = File.Exists(mark) ? File.ReadAllLines(mark) : new string[0];
+                Version installed;
+                bool newer = there.Length > 1 && Version.TryParse(there[1], out installed) && installed > mine;
+                if (!newer && (there.Length == 0 || there[0].Trim() != build)) {
                     Exception error = Unpack(home);
                     if (error != null) throw error;
-                    File.WriteAllText(mark, build);
+                    File.WriteAllText(mark, build + "\r\n" + mine);
                 }
                 ProcessStartInfo start = new ProcessStartInfo(Path.Combine(home, "LoteDoc.exe"));
                 start.WorkingDirectory = home;
                 start.UseShellExecute = false;
+                // The Update button puts the new file here
+                start.EnvironmentVariables["LOTEDOC_EXE"] = Application.ExecutablePath;
                 Process.Start(start);
                 return 0;
             } catch (Exception e) {
@@ -55,6 +65,24 @@ static class Portable {
                     "LoteDoc", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return 1;
             } finally { one.ReleaseMutex(); }
+        }
+    }
+
+    static void WaitFor(int process) {
+        try {
+            using (Process p = Process.GetProcessById(process)) p.WaitForExit(60000);
+        } catch (Exception) { }  // Already closed
+    }
+
+    // Windows, or the antivirus, may hold a file for a moment after the program closes
+    static FileStream Create(string path) {
+        for (int i = 0; ; i++) {
+            try {
+                return new FileStream(path, FileMode.Create, FileAccess.Write);
+            } catch (IOException) {
+                if (i == 20) throw;
+                Thread.Sleep(250);
+            }
         }
     }
 
@@ -105,7 +133,7 @@ static class Portable {
                                 string to = Path.Combine(home, entry.FullName.Replace('/', Path.DirectorySeparatorChar));
                                 Directory.CreateDirectory(Path.GetDirectoryName(to));
                                 using (Stream from = entry.Open())
-                                using (FileStream file = new FileStream(to, FileMode.Create, FileAccess.Write))
+                                using (FileStream file = Create(to))
                                     from.CopyTo(file, 81920);
                                 int percent = ++n * 100 / zip.Entries.Count;
                                 if (percent != shown) { shown = percent; f.BeginInvoke((MethodInvoker)delegate { bar.Value = percent; }); }

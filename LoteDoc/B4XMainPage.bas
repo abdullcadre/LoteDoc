@@ -631,19 +631,35 @@ End Sub
 #If B4J
 'Always asks, and says what would be lost.
 Private Sub Ask_Close (Value As Object)
-	Dim title As String = Lang.T("Close LoteDoc?")
+	AskToLeave(Lang.T("Close LoteDoc?"), Lang.T("Everything is saved."), Lang.T("Close"), "close")
+End Sub
+
+'The new version replaces this one, so LoteDoc has to close.
+Public Sub AskInstall (Version As String)
+	AskToLeave(Lang.F("Install version {1}?", Version), Lang.T("LoteDoc closes and opens again. Your batches and templates are kept."), Lang.T("Install"), "install")
+End Sub
+
+'Reason: close or install. Safe: text for when there is nothing to lose.
+Private Sub AskToLeave (Title As String, Safe As String, YesText As String, Reason As String)
 	If SectionBatch.IsGenerating Then
-		AskConfirm(title, Lang.T("The documents are still being generated and will be lost."), Lang.T("Close"), Me, "Close_Window", "")
+		AskConfirm(Title, Lang.T("The documents are still being generated and will be lost."), YesText, Me, "Close_Window", Reason)
 	Else If CurrentSection = "editor" And SectionEditor.HasChanges Then
-		AskConfirm(title, Lang.T("The changes to the template were not saved."), Lang.T("Close"), Me, "Close_Window", "")
+		AskConfirm(Title, Lang.T("The changes to the template were not saved."), YesText, Me, "Close_Window", Reason)
 	Else If SectionBatch.HasWork Then
-		AskConfirmOption(title, Lang.T("The current batch is not finished."), Lang.T("Close"), Lang.T("Keep the current one in Drafts"), True, Me, "Leave_Batch", "close")
+		AskConfirmOption(Title, Lang.T("The current batch is not finished."), YesText, Lang.T("Keep the current one in Drafts"), True, Me, "Leave_Batch", Reason)
 	Else
-		AskConfirm(title, Lang.T("Everything is saved."), Lang.T("Close"), Me, "Close_Window", "")
+		AskConfirm(Title, Safe, YesText, Me, "Close_Window", Reason)
 	End If
 End Sub
 
-Private Sub Close_Window (Value As Object)
+Private Sub Close_Window (Reason As Object)
+	Dim wanted As String = Reason
+	If wanted = "install" Then
+		If SectionAbout.InstallNow = False Then
+			ShowToast(Lang.T("The new version could not be opened. Download it from its page."))
+			Return
+		End If
+	End If
 	Window.CloseWindow
 End Sub
 #End If
@@ -747,7 +763,7 @@ Private Sub ShowDraft (Id As Int)
 	If problem <> "" Then ShowToast(problem)
 End Sub
 
-'Value: new, close, or the id of the draft to open.
+'Value: new, close, install, or the id of the draft to open.
 Private Sub Leave_Batch (Value As Object, Save As Boolean)
 	If Save Then
 		If SectionBatch.SaveDraft = False Then
@@ -759,9 +775,9 @@ Private Sub Leave_Batch (Value As Object, Save As Boolean)
 	Select wanted
 		Case "new"
 			Clear_Batch("")
-		Case "close"
+		Case "close", "install"
 			#If B4J
-			Window.CloseWindow
+			Close_Window(wanted)
 			#End If
 		Case Else
 			ShowDraft(wanted)

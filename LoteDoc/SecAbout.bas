@@ -9,6 +9,7 @@ Sub Class_Globals
 	Private kit As UIKit
 	Private page As B4XMainPage
 	Private pnlVersion As B4XView
+	Private lblState As B4XView
 	#If B4J
 	Private updates As UpdateCheck
 	#End If
@@ -55,14 +56,19 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Host.AddView(kit.CreateScroll(content, Width, 516dip), 0, 0, Width, Height)
 End Sub
 
-'The version, and whether there is a newer one.
+'The version, and whether there is a newer one. A click on the line opens the page of the version on GitHub.
 Private Sub DrawVersion
 	pnlVersion.RemoveAllViews
 	Dim width As Int = pnlVersion.Width
 	Dim icon As Int = Theme.IC_OK
 	Dim row As Int = Theme.RowAccent
 	Dim text As String = ""
+	'Where the text ends and the buttons start
+	Dim right As Int = width - 53dip
+	Dim line As B4XView = kit.CreateClickable(Me, "Open_Link", Theme.RELEASES_PAGE, Theme.Surface, Theme.SurfaceSoft, Theme.CLEAR, 0)
+	pnlVersion.AddView(line, 0, 0, width, 62dip)
 	#If B4J
+	kit.Tip(line, Lang.T("Open the version on GitHub"))
 	Select updates.State
 		Case "checking"
 			text = Lang.T("Checking for updates...")
@@ -70,11 +76,22 @@ Private Sub DrawVersion
 			row = Theme.ROW_GREY
 		Case "current"
 			text = Lang.T("LoteDoc is up to date.")
-		Case "new"
+		Case "new", "ready"
 			text = Lang.F("There is a new version: {1}", updates.Latest)
 			icon = Theme.IC_WARNING
-			Dim download As B4XView = kit.CreateButton(Me, "Open_Link", Theme.RELEASES_PAGE, Lang.T("Download"), Theme.IC_EXTERNAL, "primary", 136dip, 40dip)
-			pnlVersion.AddView(download, width - 156dip, 11dip, 136dip, 40dip)
+			right = width - 20dip
+			If updates.State = "ready" Then
+				text = Lang.F("Version {1} is ready to install.", updates.Latest)
+				right = AddButton(right, "Install_Update", Lang.T("Install"), Theme.IC_OK, "primary", 124dip)
+			Else If updates.CanInstall Then
+				right = AddButton(right, "Start_Update", Lang.T("Update"), Theme.IC_REFRESH, "primary", 132dip)
+			End If
+			right = AddButton(right, "Open_Link", Lang.T("See version"), Theme.IC_EXTERNAL, "outline", 136dip)
+		Case "downloading"
+			text = Lang.F("Downloading: {1}%", updates.Percent)
+			icon = Theme.IC_REFRESH
+			row = Theme.ROW_GREY
+			right = AddButton(right, "Cancel_Update", Lang.T("Cancel"), -1, "outline", 100dip)
 		Case "none"
 			text = Lang.T("No version has been published yet.")
 		Case Else
@@ -82,15 +99,24 @@ Private Sub DrawVersion
 			icon = Theme.IC_WARNING
 			row = Theme.ROW_GREY
 			Dim again As B4XView = kit.CreateIconButton(Me, "Check_Again", "", Theme.IC_REFRESH, Theme.RowText, Theme.SurfaceHover, 38dip, 38dip)
-			pnlVersion.AddView(kit.Tip(again, Lang.T("Check again")), width - 53dip, 12dip, 38dip, 38dip)
+			right = right - 46dip
+			pnlVersion.AddView(kit.Tip(again, Lang.T("Check again")), right, 12dip, 38dip, 38dip)
 	End Select
+	If updates.State <> "new" And updates.State <> "ready" Then line.AddView(kit.CreateIcon(Theme.IC_EXTERNAL, Theme.ROW_GREY, 20dip), width - 42dip, 21dip, 20dip, 20dip)
 	#End If
-	pnlVersion.AddView(kit.CreateIcon(icon, row, 22dip), 32dip, 20dip, 22dip, 22dip)
-	pnlVersion.AddView(kit.CreateLabel(Lang.F("Version {1}", Theme.APP_VERSION), 14, Theme.TextMain, False, "BOTTOM", "LEFT"), 81dip, 5dip, width - 250dip, 25dip)
-	pnlVersion.AddView(kit.CreateLabel(text, 13, Theme.TextMuted, False, "TOP", "LEFT"), 81dip, 32dip, width - 250dip, 24dip)
+	line.AddView(kit.CreateIcon(icon, row, 22dip), 32dip, 20dip, 22dip, 22dip)
+	line.AddView(kit.CreateLabel(Lang.F("Version {1}", Theme.APP_VERSION), 14, Theme.TextMain, False, "BOTTOM", "LEFT"), 81dip, 5dip, right - 89dip, 25dip)
+	lblState = kit.CreateLabel(text, 13, Theme.TextMuted, False, "TOP", "LEFT")
+	line.AddView(lblState, 81dip, 32dip, right - 89dip, 24dip)
 End Sub
 
 #If B4J
+'Puts a button to the left of Right, and returns where the next one ends.
+Private Sub AddButton (Right As Int, Action As String, Text As String, Icon As Int, Style As String, Width As Int) As Int
+	pnlVersion.AddView(kit.CreateButton(Me, Action, Theme.RELEASES_PAGE, Text, Icon, Style, Width, 40dip), Right - Width, 11dip, Width, 40dip)
+	Return Right - Width - 10dip
+End Sub
+
 Private Sub Update_Changed (Value As Object)
 	If page.IsShowing("about") Then DrawVersion
 End Sub
@@ -98,6 +124,46 @@ End Sub
 Private Sub Check_Again (Value As Object)
 	updates.Check
 	DrawVersion
+End Sub
+
+Private Sub Start_Update (Value As Object)
+	updates.Download
+	DrawVersion
+End Sub
+
+Private Sub Cancel_Update (Value As Object)
+	updates.Cancel
+End Sub
+
+'Only the text changes, so that Cancel can be clicked at any time.
+Private Sub Update_Progress (Value As Object)
+	If page.IsShowing("about") Then lblState.Text = Lang.F("Downloading: {1}%", Value)
+End Sub
+
+Private Sub Update_Downloaded (Result As Object)
+	Dim visible As Boolean = page.IsShowing("about")
+	If visible Then DrawVersion
+	Select Result
+		Case "ok"
+			If visible Then
+				Install_Update("")
+			Else
+				page.ShowToast(Lang.F("Version {1} is ready. Install it in About.", updates.Latest))
+			End If
+		Case "missing"
+			page.ShowToast(Lang.T("This version has no LoteDoc.exe yet. Try again later."))
+		Case "failed"
+			page.ShowToast(Lang.T("The download failed. Check the internet and try again."))
+	End Select
+End Sub
+
+Private Sub Install_Update (Value As Object)
+	page.AskInstall(updates.Latest)
+End Sub
+
+'Called by the page, once the user agreed and the work is safe. True: the new version is waiting for this one to close.
+Public Sub InstallNow As Boolean
+	Return updates.Install
 End Sub
 #End If
 

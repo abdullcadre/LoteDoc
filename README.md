@@ -13,7 +13,7 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.9.2.**
+> **Project status: in development, version 0.9.3.**
 > Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. **[Download LoteDoc.exe for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.exe)** and open it. There is nothing to install.
 
 ![Home screen](docs/images/home.png)
@@ -147,7 +147,7 @@ The last column shows whether a feature already works, or the version it is plan
 | History | Open, print, hide or delete past batches, and open their folder | Working |
 | Drafts | Save unfinished work and continue later | Working |
 | Print all | Joins the documents in one PDF for printing | Working |
-| Updates | *About* says whether there is a newer version and opens its page | Working |
+| Updates | *About* says whether there is a newer version. *Update* downloads and installs it; a click on the version opens its page | Working |
 | Confirmation | Asks before closing, deleting or losing work | Working |
 | Delivery list | A printed list of names with space for signatures | 1.1 |
 | Recycle bin | Recover deleted templates, batches and drafts | Working |
@@ -309,9 +309,9 @@ The release builds are made as follows:
 
 GitHub always adds *Source code* by itself; the program is only there if you attach it. Keep the name `LoteDoc.exe`, because the download link at the top of this page uses it.
 
-The first time it opens, `LoteDoc.exe` puts the program in a folder called `LoteDoc Portable` beside itself. The batches and templates stay there, so move or copy the two together. To update, close LoteDoc and open the new `LoteDoc.exe` in the same place.
+The first time it opens, `LoteDoc.exe` puts the program in a folder called `LoteDoc Portable` beside itself. The batches and templates stay there, so move or copy the two together. To update, use *About > Update*, which downloads the new `LoteDoc.exe`, closes LoteDoc, replaces the program and opens it again. It is also possible to open the new file in the same place by hand.
 
-The app compares its own `APP_VERSION` with the tag of the latest release. The repository must be public, because the app does not sign in. To update the ZIP version, close LoteDoc and extract the new ZIP over the same folder; the `bin/Data` folder, with the batches and templates, is kept.
+The app compares its own `APP_VERSION` with the tag of the latest release, and *Update* downloads the `LoteDoc.exe` attached to it. Each new version therefore needs its own release and tag; replacing the file of an old release warns nobody. The repository must be public, because the app does not sign in. To update the ZIP version, close LoteDoc and extract the new ZIP over the same folder; the `bin/Data` folder, with the batches and templates, is kept.
 
 **Android (APK).** Open `LoteDoc/B4A/LoteDoc.b4a` in B4A, select *Release*, and compile with the project's signing key.
 
@@ -335,6 +335,7 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] Drafts (0.7.0)
 - [x] Visual template editor (0.8.0)
 - [x] Check for new versions (0.9.0)
+- [x] Update from inside the app (0.9.3)
 - [ ] 1.0: repeated names and PNG images on Windows
 - [ ] 1.1: delivery list and more printing options
 - [ ] 1.2: PIN and backups
