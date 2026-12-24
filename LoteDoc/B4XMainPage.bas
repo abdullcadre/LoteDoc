@@ -40,7 +40,6 @@ Sub Class_Globals
 	Private MenuAberto As Boolean
 	Private NumeroAviso As Int
 	Private ModeloEscolhido As Map
-	Private ExcelPasta As String
 	Private ExcelFicheiro As String
 	Private Const LARGURA_MENU As Int = 212dip
 	Private Const ALTURA_TOPO As Int = 76dip
@@ -207,7 +206,8 @@ End Sub
 Private Sub ActualizarMenu
 	For i = 0 To Seccoes.Size - 1
 		Dim m As Map = Seccoes.Get(i)
-		Dim activa As Boolean = (m.Get("chave") = SeccaoActual)
+		Dim chave As String = m.Get("chave")
+		Dim activa As Boolean = (chave = SeccaoActual)
 		Dim fundo As Int = Tema.TRANSPARENTE
 		Dim realce As Int = Tema.COR_PRIMARIA_REALCE
 		Dim cor As Int = Tema.COR_BRANCO
@@ -230,7 +230,7 @@ Private Sub ActualizarMenu
 		texto.TextColor = cor
 		Dim total As B4XView = m.Get("total")
 		total.TextColor = cor
-		total.Text = TotalDe(m.Get("chave"))
+		total.Text = TotalDe(chave)
 	Next
 End Sub
 
@@ -333,7 +333,8 @@ End Sub
 
 Public Sub ModeloApagado (Id As Int)
 	If ModeloEscolhido.IsInitialized Then
-		If ModeloEscolhido.Get("id") = Id Then
+		Dim idEscolhido As Int = ModeloEscolhido.Get("id")
+		If idEscolhido = Id Then
 			Dim vazio As Map
 			ModeloEscolhido = vazio
 		End If
@@ -346,7 +347,6 @@ Private Sub ReceberFicheiro (Pasta As String, Ficheiro As String) As Boolean
 	Dim formato As String = Biblioteca.FormatoDe(Ficheiro)
 	If formato = "" Then Return False
 	If formato = "XLSX" Then
-		ExcelPasta = Pasta
 		ExcelFicheiro = Ficheiro
 	Else
 		ModeloEscolhido = BaseDados.ObterModelo(Biblioteca.ImportarModelo(Pasta, Ficheiro))
@@ -402,12 +402,13 @@ End Sub
 
 Private Sub Escolher_Ficheiro (Tipo As Object)
 	#If B4J
+	Dim querExcel As Boolean = ("excel" = Tipo)
 	Dim escolha As FileChooser
 	escolha.Initialize
 	Dim tipos As List
 	tipos.Initialize
 	Dim descricao As String
-	If Tipo = "excel" Then
+	If querExcel Then
 		descricao = "Lista de participantes (Excel)"
 		tipos.Add("*.xlsx")
 	Else
@@ -420,7 +421,7 @@ Private Sub Escolher_Ficheiro (Tipo As Object)
 	If caminho = "" Then Return
 	ReceberFicheiro(File.GetFileParent(caminho), File.GetName(caminho))
 	Redesenhar
-	If Tipo <> "excel" Then Avisar("Modelo adicionado à biblioteca.")
+	If querExcel = False Then Avisar("Modelo adicionado à biblioteca.")
 	#Else
 	Avisar("Escolher ficheiros no telemóvel chega numa próxima versão.")
 	#End If

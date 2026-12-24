@@ -13,7 +13,7 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese.
 
-> **Project status: in development, version 0.2.0.**
+> **Project status: in development, version 0.2.1.**
 > Working now: the app window, the template library, choosing files, drag and drop, and the local database. It does not generate documents yet, and there is no installable version.
 
 ![Home screen](docs/images/home.png)

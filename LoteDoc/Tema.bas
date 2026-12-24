@@ -6,7 +6,7 @@ Version=9.85
 @EndOfDesignText@
 'Cores, medidas e dados fixos do LoteDoc. Mudar aqui muda em todo o programa.
 Sub Process_Globals
-	Public Const VERSAO As String = "0.2.0"
+	Public Const VERSAO As String = "0.2.1"
 
 	'Base
 	Public Const COR_PRIMARIA As Int = 0xFF0E6B62

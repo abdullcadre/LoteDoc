@@ -9,7 +9,7 @@ Sub Process_Globals
 	Private bd As SQL
 	Private Aberta As Boolean
 	Private Pasta As String
-	Private Const FICHEIRO As String = "lotedoc.db"
+	Private Const NOME_BD As String = "lotedoc.db"
 	Private Const VERSAO_ESQUEMA As Int = 1
 End Sub
 
@@ -17,9 +17,9 @@ Public Sub Abrir
 	If Aberta Then Return
 	Pasta = EscolherPasta
 	#If B4J
-	bd.InitializeSQLite(Pasta, FICHEIRO, True)
+	bd.InitializeSQLite(Pasta, NOME_BD, True)
 	#Else
-	bd.Initialize(Pasta, FICHEIRO, True)
+	bd.Initialize(Pasta, NOME_BD, True)
 	#End If
 	Aberta = True
 	ActualizarEsquema
@@ -110,7 +110,7 @@ Public Sub TotalReciclagem As Int
 End Sub
 
 Public Sub CaminhoFicheiro As String
-	Return File.Combine(Pasta, FICHEIRO)
+	Return File.Combine(Pasta, NOME_BD)
 End Sub
 
 Public Sub PastaDados As String
