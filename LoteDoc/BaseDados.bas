@@ -10,7 +10,7 @@ Sub Process_Globals
 	Private Aberta As Boolean
 	Private Pasta As String
 	Private Const NOME_BD As String = "lotedoc.db"
-	Private Const VERSAO_ESQUEMA As Int = 1
+	Private Const VERSAO_ESQUEMA As Int = 2
 End Sub
 
 Public Sub Abrir
@@ -50,6 +50,7 @@ Private Sub ActualizarEsquema
 	Dim actual As Int = Contar("PRAGMA user_version")
 	If actual >= VERSAO_ESQUEMA Then Return
 	If actual < 1 Then CriarEsquema1
+	If actual < 2 Then CriarEsquema2
 	bd.ExecNonQuery("PRAGMA user_version = " & VERSAO_ESQUEMA)
 End Sub
 
@@ -86,6 +87,12 @@ Private Sub CriarEsquema1
 		dados TEXT NOT NULL)"$)
 	bd.ExecNonQuery("CREATE INDEX IF NOT EXISTS ix_participantes_lote ON participantes (lote_id, ordem)")
 	bd.ExecNonQuery("CREATE TABLE IF NOT EXISTS definicoes (chave TEXT PRIMARY KEY, valor TEXT)")
+End Sub
+
+Private Sub CriarEsquema2
+	'Pasta onde ficaram os documentos e quantos foram criados
+	bd.ExecNonQuery("ALTER TABLE lotes ADD COLUMN pasta TEXT")
+	bd.ExecNonQuery("ALTER TABLE lotes ADD COLUMN total INTEGER NOT NULL DEFAULT 0")
 End Sub
 
 Private Sub Contar (Consulta As String) As Int
@@ -181,5 +188,55 @@ End Sub
 'Vai para a Reciclagem; o ficheiro só é apagado quando se esvaziar.
 Public Sub ApagarModelo (Id As Int)
 	bd.ExecNonQuery2("UPDATE modelos SET apagado_em = ? WHERE id = ?", Array(DateTime.Now, Id))
+End Sub
+#End Region
+
+#Region Lotes
+'Pessoas: lista de Map com numero (String) e dados (JSON).
+Public Sub InserirLote (Nome As String, ModeloId As Int, ModeloFicheiro As String, PastaDocumentos As String, Pessoas As List)
+	bd.BeginTransaction
+	Try
+		bd.ExecNonQuery2("INSERT INTO lotes (nome, estado, passo, modelo_id, modelo_ficheiro, pasta, total, criado_em, alterado_em) VALUES (?, 'gerado', 3, ?, ?, ?, ?, ?, ?)", _
+			Array(Nome, ModeloId, ModeloFicheiro, PastaDocumentos, Pessoas.Size, DateTime.Now, DateTime.Now))
+		Dim id As Int = Contar("SELECT MAX(id) FROM lotes")
+		For i = 0 To Pessoas.Size - 1
+			Dim p As Map = Pessoas.Get(i)
+			bd.ExecNonQuery2("INSERT INTO participantes (lote_id, ordem, numero, dados) VALUES (?, ?, ?, ?)", Array(id, i, p.Get("numero"), p.Get("dados")))
+		Next
+		bd.TransactionSuccessful
+	Catch
+		Log(LastException)
+		#If B4J
+		bd.Rollback
+		#End If
+	End Try
+	#If B4A
+	bd.EndTransaction
+	#End If
+End Sub
+
+'Lista de Map: id, nome, ficheiro, pasta, total e criado_em.
+Public Sub ListarLotes As List
+	Dim lista As List
+	lista.Initialize
+	Dim rs As ResultSet = bd.ExecQuery("SELECT * FROM lotes WHERE apagado_em IS NULL AND estado <> 'rascunho' ORDER BY id DESC LIMIT 200")
+	Do While rs.NextRow
+		Dim m As Map
+		m.Initialize
+		m.Put("id", rs.GetInt("id"))
+		m.Put("nome", rs.GetString("nome"))
+		m.Put("ficheiro", rs.GetString("modelo_ficheiro"))
+		m.Put("pasta", rs.GetString("pasta"))
+		m.Put("total", rs.GetInt("total"))
+		m.Put("criado_em", rs.GetLong("criado_em"))
+		lista.Add(m)
+	Loop
+	rs.Close
+	Return lista
+End Sub
+
+'Vai para a Reciclagem; os documentos criados não são apagados.
+Public Sub ApagarLote (Id As Int)
+	bd.ExecNonQuery2("UPDATE lotes SET apagado_em = ? WHERE id = ?", Array(DateTime.Now, Id))
 End Sub
 #End Region

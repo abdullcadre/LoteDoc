@@ -13,8 +13,8 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese.
 
-> **Project status: in development, version 0.2.1.**
-> Working now: the app window, the template library, choosing files, drag and drop, and the local database. It does not generate documents yet, and there is no installable version.
+> **Project status: in development, version 0.3.0.**
+> Working now: LoteDoc reads the Excel list, checks the data and creates one PowerPoint, Word or HTML file per person, with a history of past batches. PDF output, preview and printing are not ready yet, and there is no installable version.
 
 ![Home screen](docs/images/home.png)
 
@@ -61,6 +61,8 @@ flowchart LR
 4. **Save.** Choose the folder, the formats, separate files or a ZIP, and how files are named.
 5. **Print.** Send everyone, a selection or a range to the printer.
 
+This is the complete plan. Version 0.3.0 covers steps 1 and 2, except editing cells and adding rows, and saves the finished documents in the template's own format. See [Features](#features) for the rest.
+
 ## Screens
 
 ### In the app now
@@ -74,6 +76,18 @@ The home screen is shown at the top of this page. Text may look slightly differe
 **Template library.** Mark favourites, import your own templates and delete the ones you added. The nine included templates are always there.
 
 ![Template library](docs/images/template-library.png)
+
+**Current batch.** Each placeholder shows where its value comes from: the Excel file, the settings or automatic. People with missing data are marked and left out until the Excel file is corrected.
+
+![Current batch with the participant list](docs/images/new-batch.png)
+
+**History.** Open the folder of any past batch, or remove it from the list.
+
+![History](docs/images/history.png)
+
+**Settings.** Institution details used by the templates, registration numbers and the folder where documents are saved.
+
+![Settings](docs/images/settings.png)
 
 **About.**
 
@@ -108,19 +122,11 @@ File names are built from the fields you choose, for example `Ana_Macuácua_Info
 ![Bulk printing](docs/images/batch-print.png)
 
 <details>
-<summary><strong>More screens: history, Word letter and settings</strong></summary>
-
-#### History
-
-![History](docs/images/history.png)
+<summary><strong>One more screen: a Word letter</strong></summary>
 
 #### A Word letter in the editor
 
 ![Word letter](docs/images/letter-word.png)
-
-#### Settings
-
-![Settings](docs/images/settings.png)
 
 </details>
 
@@ -133,18 +139,20 @@ The last column shows whether a feature already works, or the version it is plan
 | Modern window | Own minimise, maximise and close buttons, resizable from the edges | Working |
 | Drag and drop | Drop templates and Excel files on the window | Working |
 | Template library | Import, favourites and delete | Working |
-| PPTX, DOCX and HTML templates | The same placeholders work in all three formats | 1.0 |
-| Excel import and editing | Edit, add, remove, tick and untick people | 1.0 |
-| Data checks | Flags missing values, repeated names and unknown placeholders | 1.0 |
+| PPTX, DOCX and HTML templates | The same placeholders work in all three formats | Working |
+| Excel import | Reads the list and lets you tick and untick people | Working |
+| Data checks | Flags missing values and placeholders without data | Working |
+| Editing the list | Correct, add and remove people inside the app | 1.0 |
+| Repeated names | Warns when the same person appears twice | 1.0 |
 | PDF generation and preview | One PDF per person, viewable before saving | 1.0 |
-| Save options | PDF, PNG or editable files, as separate files or a ZIP | 1.0 |
-| File naming | Combine name, course, event, date and number | 1.0 |
-| History | Reopen and save past batches again | 1.0 |
+| Save options | PDF, PNG or ZIP. Editable files already work | 1.0 |
+| File naming | Choose which fields make up the name. For now it is always name and course | 1.0 |
+| History | Lists past batches and opens their folders | Working |
 | Drafts | Save unfinished work and continue later | 1.1 |
 | Bulk printing | Ranges, copies, documents per sheet, test page, pause | 1.1 |
 | Delivery list | A printed list of names with space for signatures | 1.1 |
 | Recycle bin | Recover deleted batches and drafts | 1.1 |
-| Registration numbers | Automatic numbering of issued documents | 1.2 |
+| Registration numbers | Automatic numbering of issued documents, such as `2026-001` | Working |
 | PIN and backups | Protects and preserves local data | 1.2 |
 
 ## Included templates
@@ -176,8 +184,8 @@ Each one was filled with a short name and a very long name, then converted to PD
 To make your own template:
 
 - Use lower case, with no spaces or accents inside the braces.
-- Type each placeholder in one go and give all of it the same formatting. Office can otherwise split it into pieces internally.
-- The final text takes the formatting of the placeholder.
+- Office sometimes splits a placeholder into pieces internally. LoteDoc joins them again.
+- The final text takes the formatting of the first letter of the placeholder.
 - Leave room for long names.
 - In HTML templates, keep images and fonts beside the file or inside it, so they load offline.
 
@@ -190,7 +198,7 @@ Start from [`participantes_exemplo.xlsx`](Modelos/participantes_exemplo.xlsx). T
 | Ana Macuácua | Informática | Jornadas Científicas | 24 de Dezembro de 2026 |
 | Belmiro Sitoe | Biologia | Jornadas Científicas | 24 de Dezembro de 2026 |
 
-Write dates as text, exactly as they should appear in the document.
+Titles may have capitals, spaces and accents: *Carga Horária* matches `{{carga_horaria}}`. Dates can be real Excel dates, which are written out in Portuguese (5 de Março de 2026), or text, which is kept as typed. The file must be `.xlsx`, without a password.
 
 ## Platforms
 
@@ -198,12 +206,12 @@ Windows is the main version. The Android app is planned as a companion and will 
 
 | | Windows (EXE) | Android (APK, Google Play) |
 |---|:---:|:---:|
-| Fill in PPTX, DOCX and HTML | Planned | Planned |
+| Fill in PPTX, DOCX and HTML | Working | Planned |
 | Edit the participant list | Planned | Planned |
 | HTML to PDF, offline | Planned | Planned |
 | PPTX and DOCX to PDF, offline | Planned | Not available |
 | Bulk printing | Planned | Limited |
-| History | Planned | Planned |
+| History | Working | Planned |
 
 Android has no offline converter equivalent to LibreOffice or Microsoft Office, so PDF output on the phone relies on HTML templates.
 
@@ -239,7 +247,12 @@ LoteDoc/
 │   ├── B4XMainPage.bas       Window layout, side menu and file handling
 │   ├── SecInicio.bas         Home section
 │   ├── SecModelos.bas        Template library section
+│   ├── SecLote.bas           Current batch: files, checks, participants, progress
+│   ├── SecHistorico.bas      History section
+│   ├── SecDefinicoes.bas     Settings section
 │   ├── SecSobre.bas          About section
+│   ├── Lote.bas              One batch: matches data to placeholders and generates
+│   ├── Motor.bas             Engine: reads Excel, fills PPTX, DOCX and HTML
 │   ├── UIKit.bas             UI kit: text, icons, buttons, cards
 │   ├── Tema.bas              Colours, icon positions, version, author
 │   ├── BaseDados.bas         SQLite access and database schema
@@ -263,7 +276,7 @@ LoteDoc/
 
 ## Building
 
-**Run from source.** Open `LoteDoc/B4J/LoteDoc.b4j` in B4J and press *Run*. It needs the `jSQL` and `JavaObject` libraries and the SQLite JDBC driver, which come with B4J. During development the database is created in `LoteDoc/B4J/Objects/Dados/`.
+**Run from source.** Open `LoteDoc/B4J/LoteDoc.b4j` in B4J and press *Run*. It needs the `jSQL` and `JavaObject` libraries and the SQLite JDBC driver, which come with B4J. During development the database is created in `LoteDoc/B4J/Objects/Dados/`, and the finished documents go to `Documentos` inside it unless you choose another folder.
 
 The release builds are planned as follows:
 
@@ -283,10 +296,11 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] B4XPages project for B4J and B4A
 - [x] App window, side menu and database (0.1.0)
 - [x] UI kit, modern window, template library and drag and drop (0.2.0)
-- [ ] Generation engine: placeholders in HTML, DOCX and PPTX
-- [ ] 1.0: templates, data, generation, preview, saving and history on Windows
+- [x] Generation engine, Excel import, history and settings (0.3.0)
+- [ ] PDF output and preview
+- [ ] 1.0: templates, data, editing the list, preview and saving on Windows
 - [ ] 1.1: drafts, bulk printing, delivery list and recycle bin
-- [ ] 1.2: registration numbers, PIN and backups
+- [ ] 1.2: PIN and backups
 - [ ] Portable Windows EXE
 - [ ] Android APK
 - [ ] Google Play release

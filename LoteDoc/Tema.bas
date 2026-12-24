@@ -6,7 +6,7 @@ Version=9.85
 @EndOfDesignText@
 'Cores, medidas e dados fixos do LoteDoc. Mudar aqui muda em todo o programa.
 Sub Process_Globals
-	Public Const VERSAO As String = "0.2.1"
+	Public Const VERSAO As String = "0.3.0"
 
 	'Base
 	Public Const COR_PRIMARIA As Int = 0xFF0E6B62
@@ -28,6 +28,7 @@ Sub Process_Globals
 
 	'Estados
 	Public Const COR_PERIGO As Int = 0xFF9C2F1B
+	Public Const COR_ALERTA As Int = 0xFF8A4B00
 	Public Const COR_PERIGO_FUNDO As Int = 0xFFFBE9E5
 	Public Const COR_FECHAR As Int = 0xFFD9432F
 	Public Const COR_SOMBRA As Int = 0x66000000
@@ -53,6 +54,11 @@ Sub Process_Globals
 	Public Const IC_ABRIR_FORA As Int = 19
 	Public Const IC_CORREIO As Int = 20
 	Public Const IC_SETA As Int = 21
+	Public Const IC_MARCADO As Int = 24
+	Public Const IC_CERTO As Int = 25
+	Public Const IC_ALERTA As Int = 26
+	Public Const IC_PASTA As Int = 27
+	Public Const IC_GERAR As Int = 28
 
 	'Linha de icones.png: a cor do ícone
 	Public Const LINHA_ESCURA As Int = 0

@@ -67,3 +67,57 @@ Public Sub ImportarModelo (Pasta As String, Ficheiro As String) As Int
 	Dim nome As String = destino.SubString2(0, destino.LastIndexOf(".")).Replace("_", " ")
 	Return BaseDados.InserirModelo(nome, FormatoDe(destino), "Meu modelo", destino, False)
 End Sub
+
+'Nome por extenso de um marcador que vem das Definições; vazio se não for um deles.
+Public Sub NomeDefinicao (Marcador As String) As String
+	Dim nome As String = ""
+	Select Marcador
+		Case "instituicao"
+			nome = "Instituição"
+		Case "departamento"
+			nome = "Departamento"
+		Case "endereco"
+			nome = "Endereço e contactos"
+		Case "local_emissao"
+			nome = "Cidade"
+		Case "responsavel"
+			nome = "Responsável"
+		Case "cargo"
+			nome = "Cargo do responsável"
+	End Select
+	Return nome
+End Sub
+
+Public Sub PrefixoNumero As String
+	Return BaseDados.LerDefinicao("numero_prefixo", DateTime.GetYear(DateTime.Now) & "-")
+End Sub
+
+Public Sub ProximoNumero As Int
+	Dim n As Int = 1
+	Dim texto As String = BaseDados.LerDefinicao("numero_proximo", "1")
+	If IsNumber(texto) Then n = Max(1, texto)
+	Return n
+End Sub
+
+'Por exemplo: 2026-012
+Public Sub FormatarNumero (Numero As Int) As String
+	Dim texto As String = Numero
+	Do While texto.Length < 3
+		texto = "0" & texto
+	Loop
+	Return PrefixoNumero & texto
+End Sub
+
+Public Sub PastaDocumentos As String
+	Dim pasta As String = BaseDados.LerDefinicao("pasta_documentos", "")
+	If pasta = "" Then
+		File.MakeDir(BaseDados.PastaDados, "Documentos")
+		pasta = File.Combine(BaseDados.PastaDados, "Documentos")
+	End If
+	Return pasta
+End Sub
+
+Public Sub Plural (Numero As Int, Um As String, Varios As String) As String
+	If Numero = 1 Then Return "1 " & Um
+	Return Numero & " " & Varios
+End Sub

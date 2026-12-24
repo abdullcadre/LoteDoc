@@ -24,6 +24,10 @@ Sub Class_Globals
 	Private Inicio As SecInicio
 	Private Modelos As SecModelos
 	Private Sobre As SecSobre
+	Private SeccaoLote As SecLote
+	Private Historico As SecHistorico
+	Private Definicoes As SecDefinicoes
+	Private dadosLote As Lote
 	Private pnlFundo As B4XView
 	Private pnlConteudo As B4XView
 	Private pnlTopo As B4XView
@@ -39,8 +43,6 @@ Sub Class_Globals
 	Private Compacto As Boolean
 	Private MenuAberto As Boolean
 	Private NumeroAviso As Int
-	Private ModeloEscolhido As Map
-	Private ExcelFicheiro As String
 	Private Const LARGURA_MENU As Int = 212dip
 	Private Const ALTURA_TOPO As Int = 76dip
 End Sub
@@ -60,6 +62,12 @@ Private Sub B4XPage_Created (Root1 As B4XView)
 	Inicio.Initialize(kit, Me)
 	Modelos.Initialize(kit, Me)
 	Sobre.Initialize(kit, Me)
+	dadosLote.Initialize
+	SeccaoLote.Initialize(kit, Me, dadosLote)
+	Historico.Initialize(kit, Me)
+	Definicoes.Initialize(kit, Me)
+	DateTime.DateFormat = "dd/MM/yyyy"
+	DateTime.TimeFormat = "HH:mm"
 
 	Seccoes.Initialize
 	JuntarSeccao("inicio", "Início", Tema.IC_INICIO)
@@ -189,7 +197,7 @@ Private Sub Ajustar (Largura As Int, Altura As Int)
 	If Compacto Then inicioTitulo = 64dip
 	lblTitulo.SetLayoutAnimated(0, inicioTitulo, 16dip, larguraConteudo - inicioTitulo - 12dip, 44dip)
 	Dim larguraAviso As Int = Min(520dip, larguraConteudo - 40dip)
-	pnlAviso.SetLayoutAnimated(0, esquerda + (larguraConteudo - larguraAviso) / 2, Altura - 72dip, larguraAviso, 48dip)
+	pnlAviso.SetLayoutAnimated(0, esquerda + (larguraConteudo - larguraAviso) / 2, Altura - 146dip, larguraAviso, 48dip)
 	lblAviso.SetLayoutAnimated(0, 18dip, 0, larguraAviso - 36dip, 48dip)
 	#If B4J
 	pnlBotoes.SetLayoutAnimated(0, Largura - 144dip, 14dip, 132dip, 36dip)
@@ -261,7 +269,9 @@ Public Sub Avisar (Texto As String)
 	pnlAviso.Visible = True
 	NumeroAviso = NumeroAviso + 1
 	Dim meu As Int = NumeroAviso
-	Sleep(3500)
+	Dim duracao As Int = 3500
+	If Texto.Length > 60 Then duracao = 7000
+	Sleep(duracao)
 	If meu = NumeroAviso Then pnlAviso.Visible = False
 End Sub
 #End Region
@@ -278,9 +288,11 @@ Public Sub Redesenhar
 		Case "sobre"
 			Sobre.Mostrar(pnlConteudo, pnlConteudo.Width, pnlConteudo.Height)
 		Case "lote"
-			DesenharLote
+			SeccaoLote.Mostrar(pnlConteudo, pnlConteudo.Width, pnlConteudo.Height)
+		Case "historico"
+			Historico.Mostrar(pnlConteudo, pnlConteudo.Width, pnlConteudo.Height)
 		Case "definicoes"
-			DesenharTexto("Base de dados: " & BaseDados.CaminhoFicheiro)
+			Definicoes.Mostrar(pnlConteudo, pnlConteudo.Width, pnlConteudo.Height)
 		Case Else
 			DesenharTexto("Este módulo ainda está em construção.")
 	End Select
@@ -289,55 +301,27 @@ End Sub
 Private Sub DesenharTexto (Texto As String)
 	pnlConteudo.AddView(kit.CriarLabel(Texto, 14, Tema.COR_TEXTO_SUAVE, False, "TOP", "LEFT"), MargemConteudo, 4dip, pnlConteudo.Width - 2 * MargemConteudo, 60dip)
 End Sub
-
-Private Sub DesenharLote
-	Dim largura As Int = Min(640dip, pnlConteudo.Width - 2 * MargemConteudo)
-	DesenharEscolha("modelo", "Modelo", NomeModeloEscolhido, FormatoModeloEscolhido, 4dip, largura)
-	DesenharEscolha("excel", "Participantes", ExcelFicheiro, "XLSX", 100dip, largura)
-	Dim estado As String = "Escolha os dois ficheiros para continuar."
-	If NomeModeloEscolhido <> "" And ExcelFicheiro <> "" Then estado = "Tudo pronto. A geração dos documentos chega na próxima versão."
-	pnlConteudo.AddView(kit.CriarLabel(estado, 14, Tema.COR_TEXTO_SUAVE, False, "TOP", "LEFT"), MargemConteudo, 200dip, largura, 40dip)
-End Sub
-
-Private Sub DesenharEscolha (Tipo As String, Titulo As String, Nome As String, Formato As String, Topo As Int, Largura As Int)
-	Dim c As B4XView = kit.CriarCartao(Tema.COR_CARTAO, Tema.COR_LINHA, 20dip)
-	pnlConteudo.AddView(c, MargemConteudo, Topo, Largura, 82dip)
-	Dim accao As String = "Trocar"
-	If Nome = "" Then
-		Nome = "Nenhum ficheiro escolhido"
-		accao = "Escolher"
-		c.AddView(kit.CriarIcone(Tema.IC_CARREGAR, Tema.LINHA_PRIMARIA, 28dip), 22dip, 27dip, 28dip, 28dip)
-	Else
-		c.AddView(kit.CriarIconeFormato(Formato, 46dip), 14dip, 18dip, 46dip, 46dip)
-	End If
-	c.AddView(kit.CriarLabel(Titulo, 12, Tema.COR_TEXTO_SUAVE, False, "BOTTOM", "LEFT"), 74dip, 14dip, Largura - 200dip, 22dip)
-	c.AddView(kit.CriarLabel(Nome, 15, Tema.COR_TEXTO, True, "TOP", "LEFT"), 74dip, 38dip, Largura - 200dip, 28dip)
-	c.AddView(kit.CriarBotao(Me, "Escolher_Ficheiro", Tipo, accao, -1, "suave", 100dip, 40dip), Largura - 116dip, 21dip, 100dip, 40dip)
-End Sub
 #End Region
 
 #Region Ficheiros
 Public Sub NomeModeloEscolhido As String
-	If ModeloEscolhido.IsInitialized = False Then Return ""
-	Return ModeloEscolhido.Get("nome")
+	If dadosLote.TemModelo = False Then Return ""
+	Return dadosLote.Modelo.Get("nome")
 End Sub
 
 Public Sub FormatoModeloEscolhido As String
-	If ModeloEscolhido.IsInitialized = False Then Return ""
-	Return ModeloEscolhido.Get("formato")
+	If dadosLote.TemModelo = False Then Return ""
+	Return dadosLote.Modelo.Get("formato")
 End Sub
 
 Public Sub NomeExcelEscolhido As String
-	Return ExcelFicheiro
+	Return dadosLote.ExcelFicheiro
 End Sub
 
 Public Sub ModeloApagado (Id As Int)
-	If ModeloEscolhido.IsInitialized Then
-		Dim idEscolhido As Int = ModeloEscolhido.Get("id")
-		If idEscolhido = Id Then
-			Dim vazio As Map
-			ModeloEscolhido = vazio
-		End If
+	If dadosLote.TemModelo Then
+		Dim idEscolhido As Int = dadosLote.Modelo.Get("id")
+		If idEscolhido = Id Then dadosLote.RetirarModelo
 	End If
 	Redesenhar
 End Sub
@@ -346,10 +330,11 @@ End Sub
 Private Sub ReceberFicheiro (Pasta As String, Ficheiro As String) As Boolean
 	Dim formato As String = Biblioteca.FormatoDe(Ficheiro)
 	If formato = "" Then Return False
+	SeccaoLote.Limpar
 	If formato = "XLSX" Then
-		ExcelFicheiro = Ficheiro
+		dadosLote.DefinirExcel(Pasta, Ficheiro)
 	Else
-		ModeloEscolhido = BaseDados.ObterModelo(Biblioteca.ImportarModelo(Pasta, Ficheiro))
+		dadosLote.DefinirModelo(BaseDados.ObterModelo(Biblioteca.ImportarModelo(Pasta, Ficheiro)))
 	End If
 	Return True
 End Sub
@@ -367,6 +352,7 @@ End Sub
 
 Private Sub Arrasto_Ficheiros (Caminhos As String)
 	pnlLargar.Visible = False
+	If SeccaoLote.EstaAGerar Then Return
 	Dim aceites As Int = 0
 	Dim recusados As Int = 0
 	Dim lista() As String = Regex.Split(CRLF, Caminhos)
@@ -379,6 +365,10 @@ Private Sub Arrasto_Ficheiros (Caminhos As String)
 	Next
 	If aceites > 0 And SeccaoActual <> "inicio" Then SeccaoActual = "lote"
 	Redesenhar
+	If dadosLote.Erro <> "" Then
+		Avisar(dadosLote.Erro)
+		Return
+	End If
 	If recusados > 0 Then
 		Avisar("Só são aceites ficheiros PPTX, DOCX, HTML e XLSX.")
 	Else If aceites = 1 Then
@@ -402,6 +392,7 @@ End Sub
 
 Private Sub Escolher_Ficheiro (Tipo As Object)
 	#If B4J
+	If SeccaoLote.EstaAGerar Then Return
 	Dim querExcel As Boolean = ("excel" = Tipo)
 	Dim escolha As FileChooser
 	escolha.Initialize
@@ -421,11 +412,26 @@ Private Sub Escolher_Ficheiro (Tipo As Object)
 	If caminho = "" Then Return
 	ReceberFicheiro(File.GetFileParent(caminho), File.GetName(caminho))
 	Redesenhar
-	If querExcel = False Then Avisar("Modelo adicionado à biblioteca.")
+	If dadosLote.Erro <> "" Then
+		Avisar(dadosLote.Erro)
+	Else If querExcel = False Then
+		Avisar("Modelo adicionado à biblioteca.")
+	End If
 	#Else
 	Avisar("Escolher ficheiros no telemóvel chega numa próxima versão.")
 	#End If
 End Sub
+#If B4J
+Private Sub Escolher_Pasta (Valor As Object)
+	Dim escolha As DirectoryChooser
+	escolha.Initialize
+	escolha.Title = "Pasta dos documentos"
+	Dim pasta As String = escolha.Show(B4XPages.GetNativeParent(Me))
+	If pasta = "" Then Return
+	BaseDados.GuardarDefinicao("pasta_documentos", pasta)
+	Redesenhar
+End Sub
+#End If
 #End Region
 
 #Region Cliques
@@ -436,7 +442,9 @@ Private Sub Ir_Seccao (Chave As Object)
 End Sub
 
 Private Sub Usar_Modelo (Id As Object)
-	ModeloEscolhido = BaseDados.ObterModelo(Id)
+	If SeccaoLote.EstaAGerar Then Return
+	SeccaoLote.Limpar
+	dadosLote.DefinirModelo(BaseDados.ObterModelo(Id))
 	Ir_Seccao("lote")
 End Sub
 

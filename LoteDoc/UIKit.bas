@@ -194,6 +194,22 @@ End Sub
 #End If
 #End Region
 
+'Troca as cores de uma peça criada com CriarClicavel.
+Public Sub MudarCores (Peca As B4XView, Fundo As Int, Realce As Int)
+	Dim m As Map = Peca.Tag
+	m.Put("fundo", Fundo)
+	m.Put("realce", Realce)
+	Dim raio As Int = m.Get("raio")
+	Peca.SetColorAndBorder(Fundo, 0, Fundo, raio)
+End Sub
+
+'Só no PC: abre a pasta no Explorador do Windows.
+Public Sub AbrirPasta (Pasta As String)
+	#If B4J
+	fx.ShowExternalDocument(File.GetUri(Pasta, ""))
+	#End If
+End Sub
+
 Public Sub AbrirEndereco (Endereco As String)
 	#If B4J
 	fx.ShowExternalDocument(Endereco)
