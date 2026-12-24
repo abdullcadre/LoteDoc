@@ -748,6 +748,13 @@ Private Sub OutputMode As String
 End Sub
 
 Private Sub Set_Format (Value As Object)
+	Dim wanted As String = Value
+	If wanted <> "original" And CanMakePdf = False And mBatch.TemplateFormat <> "HTML" Then
+		#If B4J
+		page.AskLibreOffice(Lang.T("PDF needs LibreOffice"))
+		Return
+		#End If
+	End If
 	Database.SaveSetting("output_format", Value)
 	page.Redraw
 End Sub
@@ -807,6 +814,12 @@ Private Sub Generate_All (Value As Object)
 	If Generating Then Return
 	Dim problem As String = ObstacleOf(CurrentStep)
 	If problem <> "" Then
+		#If B4J
+		If CurrentStep = 3 And mBatch.TemplateFormat <> "HTML" Then
+			page.AskLibreOffice(Lang.T("PDF needs LibreOffice"))
+			Return
+		End If
+		#End If
 		page.ShowToast(problem)
 		Return
 	End If

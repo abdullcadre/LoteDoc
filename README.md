@@ -13,8 +13,8 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.9.3.**
-> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. **[Download LoteDoc.exe for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.exe)** and open it. There is nothing to install.
+> **Project status: in development, version 0.9.4.**
+> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. **[Download LoteDoc.exe for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.exe)** and open it. There is nothing to install. To create PDF from PowerPoint and Word templates, also install [LibreOffice](https://www.libreoffice.org/download/), which is free, or have Microsoft Office. HTML templates do not need it.
 
 ![Home screen](docs/images/home.png)
 
@@ -238,7 +238,7 @@ The interface colours are set in `Theme.bas`.
 | Shared code | B4XPages |
 | Local data | SQLite |
 | HTML to PDF on Windows | Microsoft Edge, run in the background |
-| PPTX and DOCX to PDF on Windows | LibreOffice or Microsoft Office, already installed on the computer |
+| PPTX and DOCX to PDF on Windows | [LibreOffice](https://www.libreoffice.org/download/) or Microsoft Office, installed on the computer |
 
 The visual editor draws the page with LibreOffice (PowerPoint and Word), Microsoft PowerPoint, or Edge or Chrome (HTML). If none can draw the file, the editor opens in *List*.
 

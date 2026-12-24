@@ -215,7 +215,7 @@ Private Sub Arrange (Width As Int, Height As Int)
 	pnlShade.SetLayoutAnimated(0, 0, TITLE_HEIGHT, Width, Height - TITLE_HEIGHT)
 	pnlSide.SetLayoutAnimated(0, 0, TITLE_HEIGHT, SIDE_WIDTH, Height - TITLE_HEIGHT)
 	pnlDrop.SetLayoutAnimated(0, 0, 0, Width, Height)
-	CloseDialog
+	PlaceDialog(Width, Height)
 	kit.CloseMenu
 	pnlContent.SetLayoutAnimated(0, left, TITLE_HEIGHT + CONTENT_TOP, contentWidth, Height - TITLE_HEIGHT - CONTENT_TOP)
 	Dim toastWidth As Int = Min(520dip, contentWidth - 40dip)
@@ -302,6 +302,17 @@ Public Sub OpenDialog (Width As Int, Height As Int) As B4XView
 	Return pnlDialog
 End Sub
 
+'Keeps the dialog in the middle when the window changes size, or closes it if it no longer fits.
+Private Sub PlaceDialog (Width As Int, Height As Int)
+	If pnlDialog.IsInitialized = False Then Return
+	If pnlDialog.Width > Width Or pnlDialog.Height > Height Then
+		CloseDialog
+		Return
+	End If
+	pnlDialogShade.SetLayoutAnimated(0, 0, 0, Width, Height)
+	pnlDialog.SetLayoutAnimated(0, (Width - pnlDialog.Width) / 2, (Height - pnlDialog.Height) / 2, pnlDialog.Width, pnlDialog.Height)
+End Sub
+
 Public Sub CloseDialog
 	If pnlDialog.IsInitialized = False Then Return
 	pnlDialog.RemoveViewFromParent
@@ -362,6 +373,15 @@ Public Sub AskConfirmOption (Title As String, Text As String, YesText As String,
 	End If
 	box.AddView(kit.CreateButton(Me, "Close_Dialog", "", Lang.T("Cancel"), -1, "outline", 110dip, 42dip), w - 312dip, 146dip + extra, 110dip, 42dip)
 	box.AddView(kit.CreateButton(Me, "Confirm_Yes", choice, YesText, -1, "primary", 172dip, 42dip), w - 194dip, 146dip + extra, 172dip, 42dip)
+End Sub
+
+'Reason: what cannot be done without LibreOffice.
+Public Sub AskLibreOffice (Reason As String)
+	AskConfirm(Reason, Lang.T("LibreOffice is free. Install it, then try again: there is no need to restart LoteDoc. HTML templates do not need it."), Lang.T("Download"), Me, "Get_LibreOffice", "")
+End Sub
+
+Private Sub Get_LibreOffice (Value As Object)
+	kit.OpenLink(Theme.LIBREOFFICE_PAGE)
 End Sub
 
 Private Sub Confirm_Yes (Choice As Object)
