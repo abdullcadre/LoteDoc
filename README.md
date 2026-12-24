@@ -1,5 +1,10 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="LoteDoc: one template, one spreadsheet, every document. Offline." width="100%">
+  <a href="https://abdullcadre.github.io/"><img src="docs/images/banner.png" alt="LoteDoc: one template, one spreadsheet, every document. Offline. By Abdul Cadre." width="100%"></a>
+</p>
+
+<p align="center">
+  Created by <a href="https://abdullcadre.github.io/"><strong>Abdul Cadre</strong></a>, software developer, lecturer and ICT trainer in Mozambique<br>
+  <a href="https://abdullcadre.github.io/">Portfolio</a> &middot; <a href="https://www.linkedin.com/in/abdullcadre">LinkedIn</a> &middot; <a href="mailto:abdullcadre@gmail.com">Email</a>
 </p>
 
 # LoteDoc
@@ -8,8 +13,8 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese.
 
-> **Project status: in development, version 0.1.0.**
-> The first code is in place: the app window, side menu and local database. It does not generate documents yet, and there is no installable version. The screens below are from the interactive prototype. The nine templates and the icons are finished.
+> **Project status: in development, version 0.2.0.**
+> Working now: the app window, the template library, choosing files, drag and drop, and the local database. It does not generate documents yet, and there is no installable version.
 
 ![Home screen](docs/images/home.png)
 
@@ -23,6 +28,7 @@ The name comes from the Portuguese *lote* (batch) and *documento* (document). Th
 - [Placeholders](#placeholders)
 - [Preparing the Excel file](#preparing-the-excel-file)
 - [Platforms](#platforms)
+- [Colours](#colours)
 - [Technology](#technology)
 - [Repository structure](#repository-structure)
 - [Building](#building)
@@ -57,6 +63,26 @@ flowchart LR
 
 ## Screens
 
+### In the app now
+
+The home screen is shown at the top of this page. Text may look slightly different on your computer, because the app uses the system font.
+
+**Drop files anywhere on the window.** Templates go into the library and the Excel file becomes the participant list.
+
+![Dropping files on the window](docs/images/drop-files.png)
+
+**Template library.** Mark favourites, import your own templates and delete the ones you added. The nine included templates are always there.
+
+![Template library](docs/images/template-library.png)
+
+**About.**
+
+![About screen](docs/images/about.png)
+
+### Planned screens
+
+These come from the interactive prototype. The finished screens will use the current look.
+
 ### Template editor
 
 Select a text to change its wording, size, weight or alignment, or to insert a placeholder. Images and artwork are still edited in PowerPoint, Word or an HTML editor.
@@ -81,10 +107,6 @@ File names are built from the fields you choose, for example `Ana_Macuácua_Info
 
 ![Bulk printing](docs/images/batch-print.png)
 
-### Template library
-
-![Template library](docs/images/template-library.png)
-
 <details>
 <summary><strong>More screens: history, Word letter and settings</strong></summary>
 
@@ -104,10 +126,13 @@ File names are built from the fields you choose, for example `Ana_Macuácua_Info
 
 ## Features
 
-Everything in this table is designed. The last column shows the version it is planned for.
+The last column shows whether a feature already works, or the version it is planned for.
 
-| Feature | What it does | Planned for |
+| Feature | What it does | Status |
 |---|---|:---:|
+| Modern window | Own minimise, maximise and close buttons, resizable from the edges | Working |
+| Drag and drop | Drop templates and Excel files on the window | Working |
+| Template library | Import, favourites and delete | Working |
 | PPTX, DOCX and HTML templates | The same placeholders work in all three formats | 1.0 |
 | Excel import and editing | Edit, add, remove, tick and untick people | 1.0 |
 | Data checks | Flags missing values, repeated names and unknown placeholders | 1.0 |
@@ -182,6 +207,19 @@ Windows is the main version. The Android app is planned as a companion and will 
 
 Android has no offline converter equivalent to LibreOffice or Microsoft Office, so PDF output on the phone relies on HTML templates.
 
+## Colours
+
+| Use | Colour |
+|---|---|
+| Main | `#0E6B62` |
+| Dark | `#0C2B29` |
+| Accent | `#F2B63C` |
+| Background | `#F3F8F8` |
+| Text | `#14302E` |
+| PowerPoint, Word, HTML, Excel | `#D9572B` `#2F6FC4` `#7A4FB5` `#1F8A4C` |
+
+All of them are set in `Tema.bas`.
+
 ## Technology
 
 | Part | Choice |
@@ -198,10 +236,15 @@ Android has no offline converter equivalent to LibreOffice or Microsoft Office, 
 ```text
 LoteDoc/
 ├── LoteDoc/                  B4X source code
-│   ├── B4XMainPage.bas       Window layout, side menu and sections
+│   ├── B4XMainPage.bas       Window layout, side menu and file handling
+│   ├── SecInicio.bas         Home section
+│   ├── SecModelos.bas        Template library section
+│   ├── SecSobre.bas          About section
+│   ├── UIKit.bas             UI kit: text, icons, buttons, cards
+│   ├── Tema.bas              Colours, icon positions, version, author
 │   ├── BaseDados.bas         SQLite access and database schema
-│   ├── Tema.bas              Colours and version number
-│   ├── UIKit.bas             Reusable labels and images
+│   ├── Biblioteca.bas        Template files: included and imported
+│   ├── JanelaPC.bas          Windows only: custom window, drag and drop
 │   ├── B4J/LoteDoc.b4j       Windows project
 │   ├── B4A/LoteDoc.b4a       Android project
 │   ├── B4i/                  Created by the B4XPages template, not used
@@ -220,7 +263,7 @@ LoteDoc/
 
 ## Building
 
-**Run from source.** Open `LoteDoc/B4J/LoteDoc.b4j` in B4J and press *Run*. It needs the `jSQL` library and the SQLite JDBC driver. During development the database is created in `LoteDoc/B4J/Objects/Dados/`.
+**Run from source.** Open `LoteDoc/B4J/LoteDoc.b4j` in B4J and press *Run*. It needs the `jSQL` and `JavaObject` libraries and the SQLite JDBC driver, which come with B4J. During development the database is created in `LoteDoc/B4J/Objects/Dados/`.
 
 The release builds are planned as follows:
 
@@ -239,6 +282,7 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] App, store and interface icons
 - [x] B4XPages project for B4J and B4A
 - [x] App window, side menu and database (0.1.0)
+- [x] UI kit, modern window, template library and drag and drop (0.2.0)
 - [ ] Generation engine: placeholders in HTML, DOCX and PPTX
 - [ ] 1.0: templates, data, generation, preview, saving and history on Windows
 - [ ] 1.1: drafts, bulk printing, delivery list and recycle bin
@@ -253,7 +297,7 @@ LoteDoc is designed to keep participant data on the device, in a local SQLite fi
 
 ## Author and ownership
 
-Developed by **Abdul Cadre Hassamo**.
+Developed by **Abdul Cadre Hassamo**: [abdullcadre.github.io](https://abdullcadre.github.io/).
 
 LoteDoc is being developed as an internal university tool. No open-source licence has been chosen, so please ask before reusing the code or templates.
 

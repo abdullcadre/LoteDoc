@@ -1,15 +1,36 @@
 ﻿Build1=Default,mz.lotedoc.app
-File1=MainPage.bal
-File2=ic_definicoes.png
-File3=ic_historico.png
-File4=ic_inicio.png
-File5=ic_lixo.png
-File6=ic_lote.png
-File7=ic_menu.png
-File8=ic_modelos.png
-File9=ic_rascunhos.png
-File10=lotedoc.png
+File10=ic_historico.png
+File11=ic_inicio.png
+File12=ic_lixo.png
+File13=ic_lote.png
+File14=ic_menu.png
+File15=ic_modelos.png
+File16=ic_rascunhos.png
+File17=icones.png
+File18=lotedoc.png
+File19=MainPage.bal
+File1=carta_convite.docx
+File20=mencao_honrosa.pptx
+File2=certificado_formacao.html
+File3=certificado_orador.pptx
+File4=certificado_participacao.pptx
+File5=comunicado.docx
+File6=convite_cerimonia.html
+File7=cracha_participante.html
+File8=declaracao_presenca.docx
+File9=ic_definicoes.png
+FileGroup10=Default Group
+FileGroup11=Default Group
+FileGroup12=Default Group
+FileGroup13=Default Group
+FileGroup14=Default Group
+FileGroup15=Default Group
+FileGroup16=Default Group
+FileGroup17=Default Group
+FileGroup18=Default Group
+FileGroup19=Default Group
 FileGroup1=Default Group
+FileGroup20=Default Group
 FileGroup2=Default Group
 FileGroup3=Default Group
 FileGroup4=Default Group
@@ -18,7 +39,6 @@ FileGroup6=Default Group
 FileGroup7=Default Group
 FileGroup8=Default Group
 FileGroup9=Default Group
-FileGroup10=Default Group
 Group=Default Group
 Library1=core
 Library2=b4xpages
@@ -26,17 +46,21 @@ Library3=sql
 ManifestCode='This code will be applied to the manifest file during compilation.~\n~'You do not need to modify it in most cases.~\n~'See this link for for more information: https://www.b4x.com/forum/showthread.php?p=78136~\n~AddManifestText(~\n~<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="36"/>~\n~<supports-screens android:largeScreens="true" ~\n~    android:normalScreens="true" ~\n~    android:smallScreens="true" ~\n~    android:anyDensity="true"/>)~\n~SetApplicationAttribute(android:icon, "@drawable/icon")~\n~SetApplicationAttribute(android:label, "$LABEL$")~\n~CreateResourceFromFile(Macro, Themes.LightTheme)~\n~'End of default text.~\n~
 Module1=|relative|..\B4XMainPage
 Module2=|relative|..\BaseDados
-Module3=|relative|..\Tema
-Module4=|relative|..\UIKit
-NumberOfFiles=10
+Module3=|relative|..\Biblioteca
+Module4=|relative|..\SecInicio
+Module5=|relative|..\SecModelos
+Module6=|relative|..\SecSobre
+Module7=|relative|..\Tema
+Module8=|relative|..\UIKit
+NumberOfFiles=20
 NumberOfLibraries=3
-NumberOfModules=4
+NumberOfModules=8
 Version=10.6
 @EndOfDesignText@
 #Region  Project Attributes 
 	#ApplicationLabel: LoteDoc
-	#VersionCode: 1
-	#VersionName: 0.1.0
+	#VersionCode: 2
+	#VersionName: 0.2.0
 	'SupportedOrientations possible values: unspecified, landscape or portrait.
 	#SupportedOrientations: portrait
 	#EdgeToEdgeOldDevices: True

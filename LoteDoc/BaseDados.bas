@@ -106,9 +106,80 @@ Public Sub TotalHistorico As Int
 End Sub
 
 Public Sub TotalReciclagem As Int
-	Return Contar("SELECT COUNT(*) FROM lotes WHERE apagado_em IS NOT NULL")
+	Return Contar("SELECT (SELECT COUNT(*) FROM lotes WHERE apagado_em IS NOT NULL) + (SELECT COUNT(*) FROM modelos WHERE apagado_em IS NOT NULL)")
 End Sub
 
 Public Sub CaminhoFicheiro As String
 	Return File.Combine(Pasta, FICHEIRO)
 End Sub
+
+Public Sub PastaDados As String
+	Return Pasta
+End Sub
+
+#Region Definições
+Public Sub LerDefinicao (Chave As String, Omissao As String) As String
+	Dim r As String = Omissao
+	Dim rs As ResultSet = bd.ExecQuery2("SELECT valor FROM definicoes WHERE chave = ?", Array As String(Chave))
+	If rs.NextRow Then r = rs.GetString("valor")
+	rs.Close
+	Return r
+End Sub
+
+Public Sub GuardarDefinicao (Chave As String, Valor As String)
+	bd.ExecNonQuery2("INSERT OR REPLACE INTO definicoes (chave, valor) VALUES (?, ?)", Array(Chave, Valor))
+End Sub
+#End Region
+
+#Region Modelos
+Public Sub InserirModelo (Nome As String, Formato As String, Categoria As String, Ficheiro As String, Incluido As Boolean) As Int
+	Dim valorIncluido As Int = 0
+	If Incluido Then valorIncluido = 1
+	bd.ExecNonQuery2("INSERT INTO modelos (nome, formato, categoria, ficheiro, incluido, criado_em) VALUES (?, ?, ?, ?, ?, ?)", _
+		Array(Nome, Formato, Categoria, Ficheiro, valorIncluido, DateTime.Now))
+	Return Contar("SELECT MAX(id) FROM modelos")
+End Sub
+
+'Lista de Map: id, nome, formato, categoria, ficheiro, incluido e favorito.
+Public Sub ListarModelos (Limite As Int) As List
+	Dim lista As List
+	lista.Initialize
+	Dim rs As ResultSet = bd.ExecQuery("SELECT * FROM modelos WHERE apagado_em IS NULL ORDER BY favorito DESC, incluido, id DESC LIMIT " & Limite)
+	Do While rs.NextRow
+		lista.Add(LerModelo(rs))
+	Loop
+	rs.Close
+	Return lista
+End Sub
+
+'Devolve um Map não inicializado se o modelo não existir.
+Public Sub ObterModelo (Id As Int) As Map
+	Dim m As Map
+	Dim rs As ResultSet = bd.ExecQuery("SELECT * FROM modelos WHERE apagado_em IS NULL AND id = " & Id)
+	If rs.NextRow Then m = LerModelo(rs)
+	rs.Close
+	Return m
+End Sub
+
+Private Sub LerModelo (rs As ResultSet) As Map
+	Dim m As Map
+	m.Initialize
+	m.Put("id", rs.GetInt("id"))
+	m.Put("nome", rs.GetString("nome"))
+	m.Put("formato", rs.GetString("formato"))
+	m.Put("categoria", rs.GetString("categoria"))
+	m.Put("ficheiro", rs.GetString("ficheiro"))
+	m.Put("incluido", rs.GetInt("incluido"))
+	m.Put("favorito", rs.GetInt("favorito"))
+	Return m
+End Sub
+
+Public Sub AlternarFavorito (Id As Int)
+	bd.ExecNonQuery("UPDATE modelos SET favorito = 1 - favorito WHERE id = " & Id)
+End Sub
+
+'Vai para a Reciclagem; o ficheiro só é apagado quando se esvaziar.
+Public Sub ApagarModelo (Id As Int)
+	bd.ExecNonQuery2("UPDATE modelos SET apagado_em = ? WHERE id = ?", Array(DateTime.Now, Id))
+End Sub
+#End Region

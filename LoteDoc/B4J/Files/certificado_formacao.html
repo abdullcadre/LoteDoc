@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Certificado de formação</title>
+<style>
+@page { size: A4 landscape; margin: 0 }
+* { box-sizing: border-box }
+html, body { margin: 0 }
+body { font-family: Calibri, Carlito, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+.folha { position: relative; width: 297mm; height: 210mm; overflow: hidden; background: #fff; color: #22301A; padding: 20mm 24mm; display: flex; flex-direction: column; justify-content: space-between }
+.folha svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.folha > div { position: relative; width: 175mm }
+.inst { font-size: 16pt; font-weight: 700 }
+h1 { font-size: 40pt; line-height: 1.05; margin: 0 0 9mm; color: #3D5A2A }
+.nome { font-size: 32pt; font-weight: 700; line-height: 1.15; margin: 2mm 0 5mm }
+p { font-size: 16pt; line-height: 1.45; margin: 0 0 4mm }
+.fim { display: flex; justify-content: space-between; align-items: flex-end; font-size: 12pt; line-height: 1.35 }
+.assina { width: 80mm; border-top: .3mm solid #22301A; padding-top: 2mm }
+</style>
+</head>
+<body>
+<div class="folha">
+<svg viewBox="0 0 297 210" aria-hidden="true"><path d="M297 0H238C205 40 262 78 236 120S244 186 218 210H297Z" fill="#3D5A2A"/><path d="M297 0H262C236 44 284 80 262 122S268 184 250 210H297Z" fill="#C7D36F"/></svg>
+<div class="inst">{{instituicao}}</div>
+<div><h1>Certificado de formação</h1>
+<p>Certifica-se que</p>
+<div class="nome">{{nome}}</div>
+<p>concluiu a formação {{evento}}, realizada em {{data}}, com a carga horária de {{carga_horaria}}.</p></div>
+<div class="fim"><div class="assina">{{responsavel}}<br>{{cargo}}</div><div>Registo n.º {{numero}}</div></div>
+</div>
+</body>
+</html>

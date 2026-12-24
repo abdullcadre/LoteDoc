@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Convite de cerimónia</title>
+<style>
+@page { size: 210mm 148mm; margin: 0 }
+* { box-sizing: border-box }
+html, body { margin: 0 }
+body { font-family: Calibri, Carlito, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+.folha { position: relative; width: 210mm; height: 148mm; overflow: hidden; background: #7A2638; display: grid; place-items: center }
+.oval { width: 196mm; height: 134mm; border-radius: 50%; background: #fff; display: grid; place-items: center }
+.linha { width: 188mm; height: 126mm; border-radius: 50%; border: .6mm solid #C98A2E; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 0 26mm; color: #3A1720; font-size: 13pt; line-height: 1.4 }
+.inst { font-size: 15pt; font-weight: 700; margin-bottom: 5mm }
+.nome { font-family: Cambria, Caladea, Georgia, serif; font-size: 28pt; font-weight: 700; color: #7A2638; line-height: 1.15; margin: 3mm 0 }
+.evento { font-size: 17pt; font-weight: 700; margin: 1mm 0 5mm }
+</style>
+</head>
+<body>
+<div class="folha"><div class="oval"><div class="linha">
+<div class="inst">{{instituicao}}</div>
+<div>tem o prazer de convidar</div>
+<div class="nome">{{nome}}</div>
+<div>para</div>
+<div class="evento">{{evento}}</div>
+<div>{{data}}, às {{hora}}</div>
+<div>{{local}}</div>
+</div></div></div>
+</body>
+</html>

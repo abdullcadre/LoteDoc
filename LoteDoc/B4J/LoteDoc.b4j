@@ -1,17 +1,39 @@
 ﻿AppType=JavaFX
 Build1=Default,mz.lotedoc.desktop
-File1=ic_definicoes.png
-File10=MainPage.bjl
-File2=ic_historico.png
-File3=ic_inicio.png
-File4=ic_lixo.png
-File5=ic_lote.png
-File6=ic_menu.png
-File7=ic_modelos.png
-File8=ic_rascunhos.png
-File9=lotedoc.png
-FileGroup1=New Group
+File10=ic_historico.png
+File11=ic_inicio.png
+File12=ic_lixo.png
+File13=ic_lote.png
+File14=ic_menu.png
+File15=ic_modelos.png
+File16=ic_rascunhos.png
+File17=icones.png
+File18=lotedoc.css
+File19=lotedoc.png
+File1=carta_convite.docx
+File20=MainPage.bjl
+File21=mencao_honrosa.pptx
+File2=certificado_formacao.html
+File3=certificado_orador.pptx
+File4=certificado_participacao.pptx
+File5=comunicado.docx
+File6=convite_cerimonia.html
+File7=cracha_participante.html
+File8=declaracao_presenca.docx
+File9=ic_definicoes.png
 FileGroup10=New Group
+FileGroup11=New Group
+FileGroup12=New Group
+FileGroup13=New Group
+FileGroup14=New Group
+FileGroup15=New Group
+FileGroup16=New Group
+FileGroup17=New Group
+FileGroup18=New Group
+FileGroup19=New Group
+FileGroup1=New Group
+FileGroup20=New Group
+FileGroup21=New Group
 FileGroup2=New Group
 FileGroup3=New Group
 FileGroup4=New Group
@@ -25,13 +47,19 @@ Library1=jcore
 Library2=jfx
 Library3=b4xpages
 Library4=jsql
+Library5=javaobject
 Module1=|relative|..\B4XMainPage
 Module2=|relative|..\BaseDados
-Module3=|relative|..\Tema
-Module4=|relative|..\UIKit
-NumberOfFiles=10
-NumberOfLibraries=4
-NumberOfModules=4
+Module3=|relative|..\Biblioteca
+Module4=|relative|..\JanelaPC
+Module5=|relative|..\SecInicio
+Module6=|relative|..\SecModelos
+Module7=|relative|..\SecSobre
+Module8=|relative|..\Tema
+Module9=|relative|..\UIKit
+NumberOfFiles=21
+NumberOfLibraries=5
+NumberOfModules=9
 Version=10.7
 @EndOfDesignText@
 #Region Project Attributes 
@@ -49,6 +77,8 @@ End Sub
 
 Sub AppStart (Form1 As Form, Args() As String)
 	MainForm = Form1
+	'Janela sem a moldura do Windows; os botões são criados em B4XMainPage
+	MainForm.SetFormStyle("TRANSPARENT")
 	MainForm.Title = "LoteDoc"
 	MainForm.Icon = fx.LoadImage(File.DirAssets, "lotedoc.png")
 	MainForm.Show
