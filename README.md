@@ -302,7 +302,7 @@ The release builds are planned as follows:
 **Publishing a version on GitHub.**
 
 1. Change `APP_VERSION` in `Theme.bas`, for example to `1.0.0`, then commit and push.
-2. Build the package and compress the contents of the `build` folder as `LoteDoc-1.0.0-windows.zip`. Do this before opening the program there, or delete its `bin/Data` folder first, so that your own data is not published.
+2. Build the package. The same script then creates `LoteDoc/B4J/Objects/LoteDoc-1.0.0-windows.zip`, without the `bin/Data` folder, so that your own data is not published.
 3. On GitHub, open *Releases > Draft a new release*. Create the tag `v1.0.0`, with the same number as `APP_VERSION`.
 4. Attach the ZIP, leave *Set as a pre-release* unticked and publish.
 

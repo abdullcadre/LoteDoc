@@ -113,7 +113,7 @@ Version=10.7
 #PackagerProperty: IconFile = ..\..\..\Assets\Icons\windows\lotedoc.ico
 #PackagerProperty: IncludedModules = jdk.crypto.ec, jdk.charsets
 'Puts the icon and name in bin\LoteDoc.exe, the program that stays open
-#CustomBuildAction: After Packager, powershell.exe, -NoProfile -ExecutionPolicy Bypass -File ..\brand-exe.ps1
+#CustomBuildAction: After Packager, %WINDIR%\System32\WindowsPowerShell\v1.0\powershell.exe, -NoProfile -ExecutionPolicy Bypass -File ..\brand-exe.ps1
 
 Sub Process_Globals
 	Private fx As JFX

@@ -1,4 +1,4 @@
-﻿# Gives the packaged program the LoteDoc icon and name.
+﻿# Gives the packaged program the LoteDoc icon and name, then makes the ZIP for GitHub.
 # B4J's packager puts them only on build\LoteDoc.exe, which starts build\bin\LoteDoc.exe and ends.
 # The second file stays open and is a copy of javaw.exe, so Windows showed the Java icon and "OpenJDK Platform binary".
 # B4J runs this by itself after Project > Build Standalone Package (see #CustomBuildAction in LoteDoc.b4j).
@@ -111,5 +111,26 @@ public static class ExeBrand {
     Write-Output "LoteDoc $version icon and name set in $exe"
 } catch {
     Write-Output "LoteDoc icon NOT set: $_"
+    exit 1
+}
+
+# ZIP for the GitHub release: everything in build except bin\Data, which holds the batches and templates of this computer
+try {
+    $build = (Resolve-Path (Join-Path $PSScriptRoot 'Objects\temp\build')).Path
+    $zip = Join-Path $PSScriptRoot "Objects\LoteDoc-$version-windows.zip"
+    if (Test-Path $zip) { Remove-Item $zip }
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
+    try {
+        foreach ($file in Get-ChildItem $build -Recurse -File -Force) {
+            $entry = $file.FullName.Substring($build.Length + 1).Replace('\', '/')
+            if ($entry -like 'bin/Data/*') { continue }
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entry, 'Optimal')
+        }
+    } finally { $archive.Dispose() }
+    Write-Output "Ready to publish: $zip"
+} catch {
+    Write-Output "ZIP NOT made: $_"
     exit 1
 }
