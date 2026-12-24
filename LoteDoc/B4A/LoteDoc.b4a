@@ -49,13 +49,14 @@ Library2=b4xpages
 Library3=sql
 Library4=javaobject
 ManifestCode='This code will be applied to the manifest file during compilation.~\n~'You do not need to modify it in most cases.~\n~'See this link for for more information: https://www.b4x.com/forum/showthread.php?p=78136~\n~AddManifestText(~\n~<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="36"/>~\n~<supports-screens android:largeScreens="true" ~\n~    android:normalScreens="true" ~\n~    android:smallScreens="true" ~\n~    android:anyDensity="true"/>)~\n~SetApplicationAttribute(android:icon, "@drawable/icon")~\n~SetApplicationAttribute(android:label, "$LABEL$")~\n~CreateResourceFromFile(Macro, Themes.LightTheme)~\n~'End of default text.~\n~
-Module10=|relative|..\SecHome
-Module11=|relative|..\SecSettings
-Module12=|relative|..\SecTemplates
-Module13=|relative|..\TemplateCards
-Module14=|relative|..\TemplateLibrary
-Module15=|relative|..\Theme
-Module16=|relative|..\UIKit
+Module10=|relative|..\SecHistory
+Module11=|relative|..\SecHome
+Module12=|relative|..\SecSettings
+Module13=|relative|..\SecTemplates
+Module14=|relative|..\TemplateCards
+Module15=|relative|..\TemplateLibrary
+Module16=|relative|..\Theme
+Module17=|relative|..\UIKit
 Module1=|relative|..\B4XMainPage
 Module2=|relative|..\Batch
 Module3=|relative|..\Database
@@ -63,17 +64,17 @@ Module4=|relative|..\Engine
 Module5=|relative|..\Lang
 Module6=|relative|..\SecAbout
 Module7=|relative|..\SecBatch
-Module8=|relative|..\SecEditor
-Module9=|relative|..\SecHistory
+Module8=|relative|..\SecDocuments
+Module9=|relative|..\SecEditor
 NumberOfFiles=22
 NumberOfLibraries=4
-NumberOfModules=16
+NumberOfModules=17
 Version=10.6
 @EndOfDesignText@
 #Region  Project Attributes 
 	#ApplicationLabel: LoteDoc
-	#VersionCode: 5
-	#VersionName: 0.4.0
+	#VersionCode: 6
+	#VersionName: 0.5.0
 	'SupportedOrientations possible values: unspecified, landscape or portrait.
 	#SupportedOrientations: portrait
 	#EdgeToEdgeOldDevices: True

@@ -6,11 +6,12 @@ Version=9.85
 @EndOfDesignText@
 'Colours, icon positions and fixed data. Change them here and the whole app follows.
 Sub Process_Globals
-	Public Const APP_VERSION As String = "0.4.0"
+	Public Const APP_VERSION As String = "0.5.0"
 
 	'Set by Apply; different in the light and dark themes
 	Public Dark As Boolean
 	Public Background As Int
+	Public SideBack As Int
 	Public Surface As Int
 	Public SurfaceSoft As Int
 	Public SurfaceHover As Int
@@ -69,6 +70,15 @@ Sub Process_Globals
 	Public Const IC_BACK As Int = 33
 	Public Const IC_PLAY As Int = 34
 	Public Const IC_SAVE As Int = 35
+	Public Const IC_PRINT As Int = 36
+	Public Const IC_ZIP As Int = 37
+	Public Const IC_DOWN As Int = 38
+	Public Const IC_ADD_PERSON As Int = 39
+	Public Const IC_INVERT As Int = 40
+	Public Const IC_VIEW As Int = 41
+	Public Const IC_WEB As Int = 42
+	Public Const IC_CODE As Int = 43
+	Public Const IC_NEXT As Int = 18
 
 	'Row of icons.png: the colour of the icon
 	Public Const ROW_DARK As Int = 0
@@ -76,7 +86,7 @@ Sub Process_Globals
 	Public Const ROW_RED As Int = 2
 	Public Const ROW_SALMON As Int = 3
 	Public Const ROW_GREY As Int = 4
-	'This row has the coloured icons: PPTX, DOCX, HTML, XLSX, full star, red bin
+	'This row has the coloured icons: PPTX, DOCX, HTML, XLSX, full star, red bin, PDF, ZIP
 	Public Const ROW_COLOR As Int = 5
 	Public Const COLOR_STAR As Int = 4
 	Public Const COLOR_TRASH As Int = 5
@@ -90,23 +100,25 @@ End Sub
 Public Sub Apply (UseDark As Boolean)
 	Dark = UseDark
 	If Dark Then
-		Background = 0xFF0F1012
-		Surface = 0xFF1C1E22
-		SurfaceSoft = 0xFF26292F
-		SurfaceHover = 0xFF31353D
-		Line = 0xFF33363E
-		TextMain = 0xFFF4F4F6
-		TextMuted = 0xFFA9ABB6
-		Accent = 0xFFFF8A6B
-		AccentSoft = 0xFF3A231E
-		AccentSoftHover = 0xFF4A2C25
+		Background = 0xFF16191D
+		SideBack = 0xFF1D2125
+		Surface = 0xFF282D33
+		SurfaceSoft = 0xFF333940
+		SurfaceHover = 0xFF3E454D
+		Line = 0xFF3B4249
+		TextMain = 0xFFF5F6F7
+		TextMuted = 0xFFB1B8C0
+		Accent = 0xFFFF7A45
+		AccentSoft = 0xFF42322C
+		AccentSoftHover = 0xFF523C33
 		Success = 0xFF5FD08B
 		Warning = 0xFFFFC163
-		DangerSoft = 0xFF43211D
+		DangerSoft = 0xFF4A2E2A
 		RowText = ROW_WHITE
 		RowAccent = ROW_SALMON
 	Else
 		Background = 0xFFF5F5FA
+		SideBack = 0xFFFFFFFF
 		Surface = 0xFFFFFFFF
 		SurfaceSoft = 0xFFF3F3F6
 		SurfaceHover = 0xFFE9E9F1
@@ -130,16 +142,22 @@ Public Sub FormatTile (Format As String) As Int
 	Select Format
 		Case "PPTX"
 			c = 0xFFFFF0EC
-			If Dark Then c = 0xFF35231F
+			If Dark Then c = 0xFF3D3431
 		Case "DOCX"
 			c = 0xFFEBF4FF
-			If Dark Then c = 0xFF1D2A3D
+			If Dark Then c = 0xFF2C3745
 		Case "HTML"
 			c = 0xFFF2ECFF
-			If Dark Then c = 0xFF2A2340
+			If Dark Then c = 0xFF383547
+		Case "PDF"
+			c = 0xFFFDECEA
+			If Dark Then c = 0xFF40312F
+		Case "ZIP"
+			c = 0xFFFFF6E3
+			If Dark Then c = 0xFF3C372D
 		Case Else
 			c = 0xFFEAFCF0
-			If Dark Then c = 0xFF1A3024
+			If Dark Then c = 0xFF2C3C35
 	End Select
 	Return c
 End Sub

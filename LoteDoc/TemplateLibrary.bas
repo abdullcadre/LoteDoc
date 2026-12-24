@@ -45,6 +45,27 @@ Public Sub DocumentsFolder As String
 	Return path
 End Sub
 
+'Working files. Emptied every time the app starts.
+Public Sub TempFolder As String
+	File.MakeDir(Database.DataFolder, "Temp")
+	Return File.Combine(Database.DataFolder, "Temp")
+End Sub
+
+'New empty folder inside TempFolder.
+Public Sub NewWorkFolder As String
+	Dim name As String = "job_" & DateTime.Now
+	File.MakeDir(TempFolder, name)
+	Return File.Combine(TempFolder, name)
+End Sub
+
+'PowerPoint, Word or HTML.
+Public Sub ProgramName (Format As String) As String
+	Dim result As String = "HTML"
+	If Format = "PPTX" Then result = "PowerPoint"
+	If Format = "DOCX" Then result = "Word"
+	Return result
+End Sub
+
 'PPTX, DOCX, HTML, XLSX, or empty if the type is not supported.
 Public Sub FormatOf (FileName As String) As String
 	Dim result As String = ""
@@ -57,6 +78,10 @@ Public Sub FormatOf (FileName As String) As String
 		result = "HTML"
 	Else If lower.EndsWith(".xlsx") Then
 		result = "XLSX"
+	Else If lower.EndsWith(".pdf") Then
+		result = "PDF"
+	Else If lower.EndsWith(".zip") Then
+		result = "ZIP"
 	End If
 	Return result
 End Sub

@@ -46,11 +46,6 @@ Private Sub FilePath As String
 	Return File.Combine(TemplateLibrary.TemplatesFolder, Template.Get("file_name"))
 End Sub
 
-Public Sub TemplateName As String
-	If Template.IsInitialized = False Then Return ""
-	Return TemplateLibrary.DisplayName(Template)
-End Sub
-
 Public Sub HasChanges As Boolean
 	For i = 0 To NewTexts.Size - 1
 		Dim before As String = OldTexts.Get(i)
@@ -76,7 +71,10 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	End If
 
 	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)
-	Dim top As Int = 4dip
+	Dim top As Int = 0
+	content.AddView(kit.CreateFormatIcon(Template.Get("format"), 28dip), margin, 4dip, 28dip, 28dip)
+	content.AddView(kit.CreateLabel(TemplateLibrary.DisplayName(Template), 16, Theme.TextMain, True, "CENTER", "LEFT"), margin + 38dip, 0, textWidth - 40dip, 36dip)
+	top = 46dip
 	For i = 0 To NewTexts.Size - 1
 		Dim text As String = NewTexts.Get(i)
 		Dim multi As Boolean = (text.Length * 6.8dip > textWidth - 30dip)
@@ -127,6 +125,14 @@ Private Sub Insert_Placeholder (Name As Object)
 End Sub
 
 Private Sub Cancel_Edit (Value As Object)
+	If HasChanges Then
+		page.AskConfirm(Lang.T("Discard the changes?"), Lang.T("The changes to the template were not saved."), Lang.T("Discard"), Me, "Discard_Edit", "")
+	Else
+		Close
+	End If
+End Sub
+
+Private Sub Discard_Edit (Value As Object)
 	Close
 End Sub
 

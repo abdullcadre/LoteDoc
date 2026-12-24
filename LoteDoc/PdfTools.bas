@@ -1,0 +1,515 @@
+﻿B4A=true
+Group=Default Group
+ModulesStructureVersion=1
+Type=Class
+Version=9.85
+@EndOfDesignText@
+'PC only: converts documents to PDF and joins several PDF files into one for printing.
+'PowerPoint and Word use LibreOffice, or Microsoft Office if there is no LibreOffice. HTML uses Edge or Chrome.
+Sub Class_Globals
+	Private native As JavaObject
+	Private mTarget As Object
+End Sub
+
+'Target receives Pdf_Progress(done), Pdf_Finished(done) and Pdf_Joined(path).
+Public Sub Initialize (Target As Object)
+	mTarget = Target
+	native = Me
+End Sub
+
+Public Sub CanConvert (Format As String) As Boolean
+	Return native.RunMethod("canConvert", Array(Format))
+End Sub
+
+'Every file gives a .pdf with the same name beside it. Names must be plain, such as 0001.docx.
+Public Sub Convert (Paths As List, Format As String, WorkFolder As String)
+	native.RunMethod("convert", Array(Paths, Format, WorkFolder))
+End Sub
+
+Public Sub Cancel
+	native.RunMethod("cancel", Null)
+End Sub
+
+Public Sub Join (Paths As List, Target As String)
+	native.RunMethod("join", Array(Paths, Target))
+End Sub
+
+Private Sub Pdf_Progress (Done As Int)
+	CallSub2(mTarget, "Pdf_Progress", Done)
+End Sub
+
+Private Sub Pdf_Finished (Done As Int)
+	CallSub2(mTarget, "Pdf_Finished", Done)
+End Sub
+
+Private Sub Pdf_Joined (Path As String)
+	CallSub2(mTarget, "Pdf_Joined", Path)
+End Sub
+
+#If Java
+private volatile boolean cancelled;
+private volatile Process running;
+
+private static boolean windows() { return System.getProperty("os.name").toLowerCase().startsWith("win"); }
+
+private static String firstThatExists(String... paths) {
+	for (String p : paths) if (p != null && new java.io.File(p).isFile()) return p;
+	return "";
+}
+
+private static String inPrograms(String tail) {
+	return firstThatExists(System.getenv("ProgramFiles") + tail, System.getenv("ProgramFiles(x86)") + tail,
+		System.getenv("ProgramW6432") + tail, System.getenv("LOCALAPPDATA") + tail);
+}
+
+//LibreOffice, or empty
+public static String findLibreOffice() {
+	if (!windows()) return firstThatExists("/usr/bin/soffice", "/Applications/LibreOffice.app/Contents/MacOS/soffice");
+	String p = inPrograms("\\LibreOffice\\program\\soffice.com");
+	return p.length() > 0 ? p : inPrograms("\\LibreOffice\\program\\soffice.exe");
+}
+
+//Microsoft Office, only used when there is no LibreOffice
+public static boolean hasOffice(String format) {
+	if (!windows()) return false;
+	String exe = format.equals("PPTX") ? "POWERPNT.EXE" : "WINWORD.EXE";
+	for (String v : new String[] { "16", "15" })
+		for (String r : new String[] { "\\Microsoft Office\\root\\Office" + v + "\\", "\\Microsoft Office\\Office" + v + "\\" })
+			if (inPrograms(r + exe).length() > 0) return true;
+	return false;
+}
+
+//Edge or Chrome, for the HTML templates
+public static String findBrowser() {
+	if (!windows()) return firstThatExists("/usr/bin/google-chrome", "/usr/bin/microsoft-edge", "/usr/bin/chromium");
+	String p = inPrograms("\\Microsoft\\Edge\\Application\\msedge.exe");
+	return p.length() > 0 ? p : inPrograms("\\Google\\Chrome\\Application\\chrome.exe");
+}
+
+public static boolean canConvert(String format) {
+	return format.equals("HTML") ? findBrowser().length() > 0 : findLibreOffice().length() > 0 || hasOffice(format);
+}
+
+private static java.io.File pdfOf(java.io.File f) {
+	String n = f.getName();
+	return new java.io.File(f.getParentFile(), n.substring(0, n.lastIndexOf('.')) + ".pdf");
+}
+
+private static int ready(java.util.List<java.io.File> files) {
+	int n = 0;
+	for (java.io.File f : files) if (pdfOf(f).length() > 0) n++;
+	return n;
+}
+
+private static Process start(java.util.List<String> command) throws java.io.IOException {
+	java.lang.ProcessBuilder b = new java.lang.ProcessBuilder(command);
+	b.redirectErrorStream(true);
+	b.redirectOutput(java.lang.ProcessBuilder.Redirect.DISCARD);
+	return b.start();
+}
+
+private void raise(final String event, final Object... args) {
+	javafx.application.Platform.runLater(() -> ba.raiseEventFromUI(this, event, args));
+}
+
+//Converts in the background. Each file gives a .pdf beside it.
+//Events: pdf_progress(done) and pdf_finished(done).
+public void convert(final java.util.List<?> paths, final String format, final String workFolder) {
+	final java.util.List<java.io.File> files = new java.util.ArrayList<java.io.File>();
+	for (Object p : paths) files.add(new java.io.File(String.valueOf(p)));
+	cancelled = false;
+	Thread t = new Thread(() -> {
+		try {
+			if (format.equals("HTML")) withBrowser(files, workFolder);
+			else if (findLibreOffice().length() > 0) withLibreOffice(files, workFolder);
+			else withOffice(files, format);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		raise("pdf_finished", ready(files));
+	});
+	t.setDaemon(true);
+	t.start();
+}
+
+public void cancel() {
+	cancelled = true;
+	Process p = running;
+	if (p != null) {
+		p.descendants().forEach(c -> c.destroy());
+		p.destroy();
+	}
+}
+
+//Waits for the process and reports how many files are ready.
+private void follow(Process p, java.util.List<java.io.File> all, int seconds) throws Exception {
+	running = p;
+	long limit = System.currentTimeMillis() + seconds * 1000L;
+	while (!p.waitFor(300, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+		raise("pdf_progress", ready(all));
+		if (cancelled || System.currentTimeMillis() > limit) {
+			p.descendants().forEach(c -> c.destroyForcibly());
+			p.destroyForcibly();
+			break;
+		}
+	}
+	running = null;
+	raise("pdf_progress", ready(all));
+}
+
+private void withLibreOffice(java.util.List<java.io.File> files, String workFolder) throws Exception {
+	//Its own profile, so it also works while the user has LibreOffice open
+	String profile = "-env:UserInstallation=" + new java.io.File(workFolder, "office_profile").toPath().toUri();
+	//Second round: one by one, only those that failed
+	for (int size : new int[] { 20, 1 }) {
+		java.util.List<java.io.File> missing = new java.util.ArrayList<java.io.File>();
+		for (java.io.File f : files) if (pdfOf(f).length() == 0) missing.add(f);
+		for (int i = 0; i < missing.size() && !cancelled; i += size) {
+			java.util.List<java.io.File> part = missing.subList(i, Math.min(missing.size(), i + size));
+			java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findLibreOffice(), profile, "--headless", "--norestore",
+				"--convert-to", "pdf", "--outdir", part.get(0).getParent()));
+			for (java.io.File f : part) c.add(f.getPath());
+			follow(start(c), files, 120 + 10 * part.size());
+		}
+	}
+}
+
+private void withBrowser(final java.util.List<java.io.File> files, final String workFolder) throws Exception {
+	final java.util.concurrent.ConcurrentLinkedQueue<java.io.File> queue = new java.util.concurrent.ConcurrentLinkedQueue<java.io.File>(files);
+	java.util.List<Thread> workers = new java.util.ArrayList<Thread>();
+	for (int w = 0; w < Math.min(3, files.size()); w++) {
+		final String profile = "--user-data-dir=" + new java.io.File(workFolder, "browser_profile_" + w).getPath();
+		Thread t = new Thread(() -> {
+			java.io.File f;
+			while (!cancelled && (f = queue.poll()) != null) {
+				try {
+					java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findBrowser(), "--headless=new", "--disable-gpu",
+						"--no-first-run", "--disable-extensions", profile, "--no-pdf-header-footer", "--print-to-pdf=" + pdfOf(f).getPath()));
+					if (!windows()) c.add("--no-sandbox");
+					c.add(f.toPath().toUri().toString());
+					Process p = start(c);
+					if (!p.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+					//On Windows the browser may finish writing just after its launcher ends
+					for (int i = 0; i < 50 && pdfOf(f).length() == 0 && !cancelled; i++) Thread.sleep(100);
+				} catch (Exception e) {
+					e.printStackTrace();
+				}
+				raise("pdf_progress", ready(files));
+			}
+		});
+		t.setDaemon(true);
+		t.start();
+		workers.add(t);
+	}
+	for (Thread t : workers) t.join();
+}
+
+private void withOffice(java.util.List<java.io.File> files, String format) throws Exception {
+	StringBuilder s = new StringBuilder("$ErrorActionPreference='Continue'\n");
+	boolean ppt = format.equals("PPTX");
+	s.append(ppt ? "$a=New-Object -ComObject PowerPoint.Application\n" : "$a=New-Object -ComObject Word.Application\n$a.Visible=$false\n");
+	for (java.io.File f : files) {
+		String from = "'" + f.getPath().replace("'", "''") + "'", to = "'" + pdfOf(f).getPath().replace("'", "''") + "'";
+		if (ppt) s.append("$d=$a.Presentations.Open(").append(from).append(",-1,0,0); $d.SaveAs(").append(to).append(",32); $d.Close()\n");
+		else s.append("$d=$a.Documents.Open(").append(from).append(",$false,$true); $d.SaveAs([ref]").append(to).append(",[ref]17); $d.Close(0)\n");
+	}
+	s.append("$a.Quit()\n");
+	java.io.File script = new java.io.File(files.get(0).getParentFile(), "convert.ps1");
+	java.io.OutputStream o = new java.io.FileOutputStream(script);
+	try { o.write(("\ufeff" + s).getBytes("UTF-8")); } finally { o.close(); }
+	follow(start(java.util.Arrays.asList("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script.getPath())),
+		files, 120 + 15 * files.size());
+}
+
+//---- Joining several PDF files into one, for printing
+//Reads the objects one after the other, including compressed ones, and copies only what the pages use.
+private static class Pdf {
+	final java.util.Map<Integer, String> text = new java.util.HashMap<Integer, String>();
+	final java.util.Map<Integer, byte[]> stream = new java.util.HashMap<Integer, byte[]>();
+	String root;
+
+	Pdf(byte[] b) throws Exception {
+		String s = new String(b, "ISO-8859-1");
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\s+\\d+\\s+obj\\b|trailer").matcher(s);
+		java.util.List<Integer> packed = new java.util.ArrayList<Integer>();
+		int pos = 0;
+		while (m.find(pos)) {
+			int i = blank(s, m.end()), e = end(s, i);
+			String v = s.substring(i, e);
+			pos = Math.max(e, m.end());
+			if (m.group(1) == null) { noteRoot(v); continue; }
+			int n = Integer.parseInt(m.group(1));
+			text.put(n, v);
+			stream.remove(n);
+			int k = blank(s, e);
+			if (!v.startsWith("<<") || !s.startsWith("stream", k)) continue;
+			k += 6;
+			if (s.charAt(k) == '\r') k++;
+			if (s.charAt(k) == '\n') k++;
+			int len = length(s, dict(v).get("Length"));
+			if (len < 0 || k + len > b.length || !s.startsWith("endstream", blank(s, k + len))) {
+				len = s.indexOf("endstream", k) - k;
+				if (len < 0) throw new java.io.IOException("Damaged PDF");
+			}
+			stream.put(n, java.util.Arrays.copyOfRange(b, k, k + len));
+			pos = k + len;
+			String type = dict(v).get("Type");
+			if ("/ObjStm".equals(type)) packed.add(n);
+			if ("/XRef".equals(type)) noteRoot(v);
+			if (dict(v).containsKey("Encrypt")) throw new java.io.IOException("Protected PDF");
+		}
+		for (int n : packed) {
+			java.util.Map<String, String> d = dict(text.get(n));
+			byte[] data = stream.get(n);
+			if (d.containsKey("Filter")) data = inflate(data);
+			String t = new String(data, "ISO-8859-1");
+			int first = Integer.parseInt(d.get("First"));
+			String[] h = t.substring(0, first).trim().split("\\s+");
+			for (int i = 0; i + 1 < h.length; i += 2) {
+				int id = Integer.parseInt(h[i]), at = blank(t, first + Integer.parseInt(h[i + 1]));
+				if (!text.containsKey(id)) text.put(id, t.substring(at, end(t, at)));
+			}
+		}
+		if (root == null) throw new java.io.IOException("PDF without pages");
+	}
+
+	void noteRoot(String v) {
+		String r = dict(v).get("Root");
+		if (r != null) root = r;
+	}
+
+	int length(String s, String v) {
+		if (v == null) return -1;
+		if (v.endsWith("R")) {
+			String n = text.get(ref(v));
+			if (n == null) {
+				java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<!\\d)" + ref(v) + "\\s+0\\s+obj\\s+(\\d+)").matcher(s);
+				if (!m.find()) return -1;
+				n = m.group(1);
+			}
+			v = n;
+		}
+		return Integer.parseInt(v.trim());
+	}
+
+	String value(String v) { return v != null && v.endsWith("R") && v.matches("\\d+\\s+\\d+\\s+R") ? value(text.get(ref(v))) : v; }
+}
+
+private static byte[] inflate(byte[] b) throws java.io.IOException {
+	java.util.zip.InflaterInputStream in = new java.util.zip.InflaterInputStream(new java.io.ByteArrayInputStream(b));
+	return in.readAllBytes();
+}
+
+private static int ref(String v) { return Integer.parseInt(v.trim().split("\\s+")[0]); }
+
+private static int blank(String s, int i) {
+	while (i < s.length()) {
+		char c = s.charAt(i);
+		if (c == '%') { while (i < s.length() && s.charAt(i) != '\n' && s.charAt(i) != '\r') i++; }
+		else if (c <= 32) i++;
+		else break;
+	}
+	return i;
+}
+
+//Where the value that starts at i ends.
+private static int end(String s, int i) {
+	if (i >= s.length()) return s.length();
+	char c = s.charAt(i);
+	if (c == '(') {
+		int depth = 0;
+		for (; i < s.length(); i++) {
+			c = s.charAt(i);
+			if (c == '\\') i++;
+			else if (c == '(') depth++;
+			else if (c == ')' && --depth == 0) return i + 1;
+		}
+		return i;
+	}
+	if (s.startsWith("<<", i) || c == '[') {
+		String close = c == '[' ? "]" : ">>";
+		i = blank(s, i + close.length());
+		while (i < s.length() && !s.startsWith(close, i)) i = blank(s, end(s, i));
+		return Math.min(s.length(), i + close.length());
+	}
+	if (c == '<') return s.indexOf('>', i) + 1;
+	java.util.regex.Matcher m = REF.matcher(s);
+	m.region(i, s.length());
+	if (m.lookingAt()) return m.end();
+	int j = i + 1;
+	while (j < s.length() && s.charAt(j) > 32 && "()<>[]/%".indexOf(s.charAt(j)) < 0) j++;
+	return j;
+}
+
+private static final java.util.regex.Pattern REF = java.util.regex.Pattern.compile("(\\d+)\\s+(\\d+)\\s+R\\b");
+
+private static java.util.LinkedHashMap<String, String> dict(String s) {
+	java.util.LinkedHashMap<String, String> d = new java.util.LinkedHashMap<String, String>();
+	if (s == null || !s.startsWith("<<")) return d;
+	int i = blank(s, 2);
+	while (i < s.length() && s.charAt(i) == '/') {
+		int e = end(s, i), v = blank(s, e), f = end(s, v);
+		d.put(s.substring(i + 1, e), s.substring(v, f));
+		i = blank(s, f);
+	}
+	return d;
+}
+
+private static class Joiner {
+	final java.util.List<byte[]> objects = new java.util.ArrayList<byte[]>();
+	final java.util.Map<String, Integer> same = new java.util.HashMap<String, Integer>();
+	final StringBuilder kids = new StringBuilder();
+	int pages;
+	Pdf pdf;
+	java.util.Map<Integer, Integer> numbers;
+	java.util.ArrayDeque<Integer> pending;
+
+	Joiner() { objects.add(null); objects.add(null); }
+
+	void add(Pdf p) throws Exception {
+		pdf = p;
+		numbers = new java.util.HashMap<Integer, Integer>();
+		pending = new java.util.ArrayDeque<Integer>();
+		walk(dict(p.value(p.root)).get("Pages"), new java.util.LinkedHashMap<String, String>());
+		while (!pending.isEmpty()) {
+			int n = pending.poll(), at = numbers.get(n);
+			String t = p.text.get(n);
+			objects.set(at - 1, bytes(t == null ? "null" : rewrite(t), p.stream.get(n)));
+		}
+	}
+
+	void walk(String node, java.util.Map<String, String> inherited) throws Exception {
+		java.util.LinkedHashMap<String, String> d = dict(pdf.value(node));
+		java.util.LinkedHashMap<String, String> in = new java.util.LinkedHashMap<String, String>(inherited);
+		for (String k : new String[] { "Resources", "MediaBox", "CropBox", "Rotate" }) if (d.containsKey(k)) in.put(k, d.get(k));
+		if (d.containsKey("Kids")) {
+			java.util.regex.Matcher m = REF.matcher(pdf.value(d.get("Kids")));
+			while (m.find()) walk(m.group(), in);
+			return;
+		}
+		d.putAll(in);
+		for (String k : new String[] { "Parent", "StructParents", "Annots", "B", "Tabs" }) d.remove(k);
+		StringBuilder b = new StringBuilder("<<");
+		for (java.util.Map.Entry<String, String> e : d.entrySet()) b.append("/").append(e.getKey()).append(" ").append(rewrite(e.getValue())).append("\n");
+		objects.add(bytes(b.append("/Parent 2 0 R>>").toString(), null));
+		kids.append(objects.size()).append(" 0 R ");
+		pages++;
+	}
+
+	//Changes the object numbers, leaving texts alone.
+	String rewrite(String s) {
+		StringBuilder r = new StringBuilder();
+		for (int i = 0; i < s.length();) {
+			char c = s.charAt(i);
+			if (s.startsWith("<<", i)) {
+				r.append("<<");
+				i += 2;
+			} else if (c == '(' || c == '<') {
+				int e = end(s, i);
+				r.append(s, i, e);
+				i = e;
+			} else if (c == '/') {
+				int e = end(s, i);
+				r.append(s, i, e);
+				i = e;
+			} else if (c >= '0' && c <= '9') {
+				int e = end(s, i);
+				String v = s.substring(i, e);
+				r.append(v.endsWith("R") ? number(ref(v)) + " 0 R" : v);
+				i = e;
+			} else {
+				r.append(c);
+				i++;
+			}
+		}
+		return r.toString();
+	}
+
+	//The same font or picture in every document is stored only once.
+	int number(int old) {
+		Integer n = numbers.get(old);
+		if (n != null) return n;
+		String t = pdf.text.get(old);
+		byte[] data = pdf.stream.get(old);
+		String key = null;
+		if (t != null && !REF.matcher(t).find()) {
+			key = t + "|" + (data == null ? "" : data.length + "|" + hash(data));
+			n = same.get(key);
+			if (n != null) { numbers.put(old, n); return n; }
+		}
+		objects.add(null);
+		n = objects.size();
+		numbers.put(old, n);
+		if (key != null) same.put(key, n);
+		pending.add(old);
+		return n;
+	}
+
+	static String hash(byte[] b) {
+		try { return new java.math.BigInteger(1, java.security.MessageDigest.getInstance("SHA-256").digest(b)).toString(36); }
+		catch (Exception e) { throw new RuntimeException(e); }
+	}
+
+	static byte[] bytes(String t, byte[] data) throws java.io.IOException {
+		java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+		if (data != null) {
+			java.util.LinkedHashMap<String, String> d = dict(t);
+			d.put("Length", String.valueOf(data.length));
+			StringBuilder b = new StringBuilder("<<");
+			for (java.util.Map.Entry<String, String> e : d.entrySet()) b.append("/").append(e.getKey()).append(" ").append(e.getValue()).append(" ");
+			t = b.append(">>").toString();
+		}
+		o.write(t.getBytes("ISO-8859-1"));
+		if (data != null) {
+			o.write("\nstream\n".getBytes());
+			o.write(data);
+			o.write("\nendstream".getBytes());
+		}
+		return o.toByteArray();
+	}
+
+	void save(String path) throws Exception {
+		objects.set(0, "<</Type/Catalog/Pages 2 0 R>>".getBytes());
+		objects.set(1, ("<</Type/Pages/Count " + pages + "/Kids[" + kids + "]>>").getBytes());
+		java.io.OutputStream f = new java.io.BufferedOutputStream(new java.io.FileOutputStream(path));
+		try {
+			StringBuilder x = new StringBuilder("xref\n0 " + (objects.size() + 1) + "\n0000000000 65535 f \n");
+			byte[] h = "%PDF-1.7\n%\u00e2\u00e3\u00cf\u00d3\n".getBytes("ISO-8859-1");
+			f.write(h);
+			long at = h.length;
+			for (int i = 0; i < objects.size(); i++) {
+				x.append(String.format("%010d 00000 n \n", at));
+				byte[] a = ((i + 1) + " 0 obj\n").getBytes(), z = "\nendobj\n".getBytes();
+				f.write(a); f.write(objects.get(i)); f.write(z);
+				at += a.length + objects.get(i).length + z.length;
+			}
+			f.write((x + "trailer\n<</Size " + (objects.size() + 1) + "/Root 1 0 R>>\nstartxref\n" + at + "\n%%EOF\n").getBytes());
+		} finally {
+			f.close();
+		}
+	}
+}
+
+public static void joinNow(java.util.List<?> paths, String target) throws Exception {
+	Joiner j = new Joiner();
+	for (Object p : paths) j.add(new Pdf(java.nio.file.Files.readAllBytes(new java.io.File(String.valueOf(p)).toPath())));
+	j.save(target);
+}
+
+//Joins in the background. Event: pdf_joined(path), empty if it failed.
+public void join(final java.util.List<?> paths, final String target) {
+	final java.util.List<Object> copy = new java.util.ArrayList<Object>(paths);
+	Thread t = new Thread(() -> {
+		String result = target;
+		try {
+			joinNow(copy, target);
+		} catch (Exception e) {
+			e.printStackTrace();
+			result = "";
+		}
+		raise("pdf_joined", result);
+	});
+	t.setDaemon(true);
+	t.start();
+}
+#End If

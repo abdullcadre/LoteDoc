@@ -13,8 +13,8 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.4.0.**
-> Working now: LoteDoc reads the Excel list, checks the data and creates one PowerPoint, Word or HTML file per person, with a history of past batches. Template texts can be edited inside the app. PDF output, preview and printing are not ready yet, and there is no installable version.
+> **Project status: in development, version 0.5.0.**
+> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, in a folder or a ZIP. All the documents can be printed together. There is no installable version yet.
 
 ![Home screen](docs/images/home.png)
 
@@ -49,19 +49,16 @@ flowchart LR
     A[Template<br/>PPTX, DOCX or HTML] --> C[Check placeholders<br/>against columns]
     B[Participants<br/>XLSX] --> C
     C --> D[Generate<br/>one document each]
-    D --> E[Preview]
-    E --> F[Save<br/>files or ZIP]
+    D --> E[List of<br/>documents]
+    D --> F[Save<br/>folder or ZIP]
     E --> G[Print<br/>in bulk]
     D --> H[(History<br/>SQLite)]
 ```
 
-1. **Template.** Pick an included template or import your own. Placeholders such as `{{nome}}` mark where the data goes.
-2. **Data.** Load the Excel list. Correct cells, add rows, and tick or untick people. Missing data is flagged before anything is generated.
-3. **Preview.** Go through the generated PDFs one by one.
-4. **Save.** Choose the folder, the formats, separate files or a ZIP, and how files are named.
-5. **Print.** Send everyone, a selection or a range to the printer.
-
-This is the complete plan. Version 0.4.0 covers steps 1 and 2, except editing cells and adding rows, and saves the finished documents in the template's own format. See [Features](#features) for the rest.
+1. **Files.** Choose a template and the Excel list. Placeholders such as `{{nome}}` mark where the data goes.
+2. **Data.** Compare what the template expects with the columns in the Excel file, and choose another column where they differ. Correct, add, remove, tick or untick participants.
+3. **Output.** Choose PDF, the template's own format or both, a folder or a ZIP, and how the files are named.
+4. **Documents.** See everything that was created, open any file or print them all.
 
 ## Screens
 
@@ -77,11 +74,25 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 ![Template text editor](docs/images/template-editor.png)
 
-**Current batch.** Shows which data was found in the Excel file. Anything missing there, such as the institution or who signs, is typed once for everyone and remembered for the next batch.
+**1. Files.**
 
-![Current batch](docs/images/new-batch.png)
+![Step 1, template and list](docs/images/step-1-files.png)
 
-**History.** Open the folder of any past batch, or remove it from the list.
+**2. Data.** Each field shows where its value comes from. Anything missing from the Excel file, such as the institution or who signs, is typed once for everyone and remembered.
+
+![Step 2, fields](docs/images/step-2-data.png)
+
+![Step 2, participants](docs/images/step-2-participants.png)
+
+**3. Output.**
+
+![Step 3, format, destination and file names](docs/images/step-3-output.png)
+
+**4. Documents.** *Print all* joins the documents in one PDF and opens it, ready for Ctrl+P.
+
+![Step 4, list of documents](docs/images/step-4-documents.png)
+
+**History.** Open any past batch to see, open or print its documents again.
 
 ![History](docs/images/history.png)
 
@@ -97,24 +108,6 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 ![About screen](docs/images/about.png)
 
-### Planned screens
-
-These come from the first prototype. The finished screens will use the current look.
-
-### Preview
-
-![Preview of the generated documents](docs/images/preview.png)
-
-### Save
-
-File names are built from the fields you choose, for example `Ana_Macuácua_Informática.pdf`.
-
-![Save options](docs/images/export.png)
-
-### Bulk printing
-
-![Bulk printing](docs/images/batch-print.png)
-
 ## Features
 
 The last column shows whether a feature already works, or the version it is planned for.
@@ -127,18 +120,20 @@ The last column shows whether a feature already works, or the version it is plan
 | Template editing | Edit texts and insert fields in the app, or open the file in its own program | Working |
 | Language and theme | Portuguese or English, light or dark | Working |
 | PPTX, DOCX and HTML templates | The same placeholders work in all three formats | Working |
-| Excel import | Reads the list and lets you tick and untick people | Working |
+| Excel import | Reads the list and matches its columns to the template | Working |
 | Data checks | Flags missing values and placeholders without data | Working |
-| Editing the list | Correct, add and remove people inside the app | 1.0 |
+| Editing the list | Correct, add, remove, tick and untick people | Working |
 | Repeated names | Warns when the same person appears twice | 1.0 |
-| PDF generation and preview | One PDF per person, viewable before saving | 1.0 |
-| Save options | PDF, PNG or ZIP. Editable files already work | 1.0 |
-| File naming | Choose which fields make up the name. For now it is always name and course | 1.0 |
-| History | Lists past batches and opens their folders | Working |
+| PDF output | One PDF per person, opened in the PDF viewer of the computer | Working |
+| Save options | PDF, editable file or both, in a folder or a ZIP | Working |
+| Images | Save as PNG | 1.0 |
+| File naming | Built from any field, for example name, course and number | Working |
+| History | Lists past batches, with their documents | Working |
 | Drafts | Save unfinished work and continue later | 1.1 |
-| Bulk printing | Ranges, copies, documents per sheet, test page, pause | 1.1 |
+| Print all | Joins the documents in one PDF for printing | Working |
+| Confirmation | Asks before deleting or losing work | Working |
 | Delivery list | A printed list of names with space for signatures | 1.1 |
-| Recycle bin | Recover deleted batches and drafts | 1.1 |
+| Recycle bin | Recover deleted templates and batches | 1.0 |
 | Registration numbers | Automatic numbering of issued documents, such as `2026-001` | Working |
 | PIN and backups | Protects and preserves local data | 1.2 |
 
@@ -194,10 +189,10 @@ Windows is the main version. The Android app is planned as a companion and will 
 | | Windows (EXE) | Android (APK, Google Play) |
 |---|:---:|:---:|
 | Fill in PPTX, DOCX and HTML | Working | Planned |
-| Edit the participant list | Planned | Planned |
-| HTML to PDF, offline | Planned | Planned |
-| PPTX and DOCX to PDF, offline | Planned | Not available |
-| Bulk printing | Planned | Limited |
+| Edit the participant list | Working | Planned |
+| HTML to PDF, offline | Working | Planned |
+| PPTX and DOCX to PDF, offline | Working | Not available |
+| Print all | Working | Limited |
 | History | Working | Planned |
 
 Android has no offline converter equivalent to LibreOffice or Microsoft Office, so PDF output on the phone relies on HTML templates.
@@ -207,11 +202,11 @@ Android has no offline converter equivalent to LibreOffice or Microsoft Office, 
 | Use | Light | Dark |
 |---|---|---|
 | Main button | `#DE3A1F` | `#DE3A1F` |
-| Accent text | `#CF3318` | `#FF8A6B` |
-| Accent background | `#FFE9E4` | `#3A231E` |
-| Background | `#F5F5FA` | `#0F1012` |
-| Cards | `#FFFFFF` | `#1C1E22` |
-| Text | `#26262B` | `#F4F4F6` |
+| Accent text | `#CF3318` | `#FF7A45` |
+| Accent background | `#FFE9E4` | `#42322C` |
+| Background | `#F5F5FA` | `#16191D` |
+| Cards | `#FFFFFF` | `#282D33` |
+| Text | `#26262B` | `#F5F6F7` |
 
 PowerPoint, Word, HTML and Excel use `#F0512F` `#3B7DED` `#8450E8` `#1FA855`.
 
@@ -235,7 +230,8 @@ LoteDoc/
 ├── LoteDoc/                  B4X source code
 │   ├── B4XMainPage.bas       Title bar, side menu and file handling
 │   ├── SecHome.bas           Home section
-│   ├── SecBatch.bas          Current batch: files, data, participants, progress
+│   ├── SecBatch.bas          Current batch, in four steps
+│   ├── SecDocuments.bas      Generated documents: open and print
 │   ├── SecTemplates.bas      Template library section
 │   ├── SecEditor.bas         Template text editor
 │   ├── SecHistory.bas        History section
@@ -247,6 +243,7 @@ LoteDoc/
 │   ├── Lang.bas              Interface language
 │   ├── Batch.bas             One batch: matches data to placeholders and generates
 │   ├── Engine.bas            Reads Excel, fills and edits PPTX, DOCX and HTML
+│   ├── PdfTools.bas          Windows only: converts to PDF and joins PDF files
 │   ├── Database.bas          SQLite access and database schema
 │   ├── TemplateLibrary.bas   Template files: included and imported
 │   ├── DesktopWindow.bas     Windows only: custom window, drag and drop
@@ -292,9 +289,9 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] UI kit, modern window, template library and drag and drop (0.2.0)
 - [x] Generation engine, Excel import, history and settings (0.3.0)
 - [x] New look, dark theme, two languages and template editor (0.4.0)
-- [ ] PDF output and preview
-- [ ] 1.0: templates, data, editing the list, preview and saving on Windows
-- [ ] 1.1: drafts, bulk printing, delivery list and recycle bin
+- [x] Four-step batch, PDF, ZIP, file names and print all (0.5.0)
+- [ ] 1.0: repeated names, PNG images and recycle bin on Windows
+- [ ] 1.1: drafts, delivery list and more printing options
 - [ ] 1.2: PIN and backups
 - [ ] Portable Windows EXE
 - [ ] Android APK

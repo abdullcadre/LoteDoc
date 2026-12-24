@@ -23,13 +23,7 @@ Public Sub DrawCard (Content As B4XView, Template As Map, Left As Int, Top As In
 	Content.AddView(c, Left, Top, Width, CARD_HEIGHT)
 	Dim tile As B4XView = kit.CreateCard(Theme.FormatTile(format), Theme.FormatTile(format), 10dip)
 	c.AddView(tile, 8dip, 8dip, Width - 16dip, 146dip)
-	Dim included As Int = Template.Get("included")
-	If included = 1 And TemplateLibrary.WasEdited(Template) = False Then
-		Dim fileName As String = Template.Get("file_name")
-		kit.AddPicture(tile, "thumb_" & fileName.SubString2(0, fileName.LastIndexOf(".")) & ".png", 14dip, 14dip, Width - 44dip, 118dip)
-	Else
-		tile.AddView(kit.CreateFormatIcon(format, 64dip), (Width - 80dip) / 2, 41dip, 64dip, 64dip)
-	End If
+	page.TemplatePicture(tile, Template, Width - 16dip, 146dip)
 	c.AddView(kit.CreateFormatIcon(format, 26dip), 12dip, 174dip, 26dip, 26dip)
 	c.AddView(kit.CreateLabel(TemplateLibrary.DisplayName(Template), 14, Theme.TextMain, True, "CENTER", "LEFT"), 46dip, 160dip, Width - 58dip, 40dip)
 	c.AddView(kit.CreateLabel(Lang.T(Template.Get("category")), 12, Theme.TextMuted, False, "CENTER", "LEFT"), 46dip, 200dip, Width - 58dip, 20dip)
@@ -82,11 +76,11 @@ Private Sub Open_Menu (Place As Object)
 	End If
 	Dim included As Int = template.Get("included")
 	If included = 0 Then
-		Dim remove As Map = MenuItem("Delete_Item", id, Lang.T("Delete"), Theme.COLOR_TRASH)
+		Dim remove As Map = MenuItem("Ask_Delete", id, Lang.T("Delete"), Theme.COLOR_TRASH)
 		remove.Put("row", Theme.ROW_COLOR)
 		items.Add(remove)
 	Else If TemplateLibrary.WasEdited(template) Then
-		items.Add(MenuItem("Restore_Item", id, Lang.T("Restore the original"), Theme.IC_RESTORE))
+		items.Add(MenuItem("Ask_Restore", id, Lang.T("Restore the original"), Theme.IC_RESTORE))
 	End If
 	Dim parent As B4XView = m.Get("content")
 	Dim right As Int = m.Get("right")
@@ -135,6 +129,14 @@ End Sub
 Private Sub Favourite_Item (Id As Object)
 	Database.ToggleFavourite(Id)
 	page.Redraw
+End Sub
+
+Private Sub Ask_Restore (Id As Object)
+	page.AskConfirm(Lang.T("Restore the original?"), Lang.T("Your changes to this template are lost."), Lang.T("Restore"), Me, "Restore_Item", Id)
+End Sub
+
+Private Sub Ask_Delete (Id As Object)
+	page.AskConfirm(Lang.T("Delete this template?"), Lang.F("{1} leaves the library. Documents already generated do not change.", TemplateLibrary.DisplayName(Database.GetTemplate(Id))), Lang.T("Delete"), Me, "Delete_Item", Id)
 End Sub
 
 Private Sub Restore_Item (Id As Object)

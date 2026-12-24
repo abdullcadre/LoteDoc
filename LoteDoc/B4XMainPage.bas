@@ -29,17 +29,19 @@ Sub Class_Globals
 	Private SectionHistory As SecHistory
 	Private SectionSettings As SecSettings
 	Private SectionAbout As SecAbout
+	Private SectionDocuments As SecDocuments
+	Private mEngine As Engine
 	Private mBatch As Batch
 	Private pnlContent As B4XView
 	Private pnlTitle As B4XView
 	Private pnlTitleLine As B4XView
-	Private pnlHeading As B4XView
 	Private pnlMenuButton As B4XView
 	Private pnlShade As B4XView
 	Private pnlSide As B4XView
 	Private pnlToast As B4XView
 	Private pnlDrop As B4XView
-	Private lblHeading As B4XView
+	Private pnlDialogShade As B4XView
+	Private pnlDialog As B4XView
 	Private lblToast As B4XView
 	Private Sections As List
 	Private CurrentSection As String = "home"
@@ -48,7 +50,7 @@ Sub Class_Globals
 	Private ToastNumber As Int
 	Private Const SIDE_WIDTH As Int = 224dip
 	Private Const TITLE_HEIGHT As Int = 48dip
-	Private Const HEADING_HEIGHT As Int = 68dip
+	Private Const CONTENT_TOP As Int = 20dip
 End Sub
 
 Public Sub Initialize
@@ -65,12 +67,15 @@ Private Sub B4XPage_Created (Root1 As B4XView)
 	Lang.SetLanguage(Database.GetSetting("language", "pt"))
 	Theme.Apply(Database.GetSetting("theme", "light") = "dark")
 	TemplateLibrary.InstallIncluded
+	mEngine.Initialize
+	mEngine.EmptyTemp(TemplateLibrary.TempFolder)
 	kit.Initialize
 	mBatch.Initialize
 	cards.Initialize(kit, Me)
 	SectionHistory.Initialize(kit, Me)
 	SectionHome.Initialize(kit, Me, cards, SectionHistory)
-	SectionBatch.Initialize(kit, Me, mBatch)
+	SectionDocuments.Initialize(kit, Me)
+	SectionBatch.Initialize(kit, Me, mBatch, SectionDocuments)
 	SectionTemplates.Initialize(kit, Me, cards)
 	SectionEditor.Initialize(kit, Me, cards)
 	SectionSettings.Initialize(kit, Me)
@@ -93,10 +98,6 @@ Private Sub CreateFrame
 	Root.Color = Theme.Background
 	pnlContent = kit.CreatePanel(Theme.CLEAR)
 	Root.AddView(pnlContent, 0, 0, 100dip, 100dip)
-	pnlHeading = kit.CreatePanel(Theme.CLEAR)
-	Root.AddView(pnlHeading, 0, 0, 100dip, HEADING_HEIGHT)
-	lblHeading = kit.CreateLabel("", 22, Theme.TextMain, True, "CENTER", "LEFT")
-	pnlHeading.AddView(lblHeading, 0, 14dip, 100dip, 40dip)
 
 	pnlToast = kit.CreateCard(Theme.TOAST, Theme.TOAST, 12dip)
 	lblToast = kit.CreateLabel("", 14, Theme.WHITE, False, "CENTER", "LEFT")
@@ -108,19 +109,19 @@ Private Sub CreateFrame
 	Root.AddView(pnlShade, 0, 0, 100dip, 100dip)
 	CreateSide
 	CreateTitle
+	#If B4J
+	Window.MakeDraggable(pnlTitle)
+	#End If
+	CloseDialog
 
 	pnlDrop = kit.CreatePanel(0xF2DE3A1F)
 	Root.AddView(pnlDrop, 0, 0, 100dip, 100dip)
 	pnlDrop.Visible = False
-	#If B4J
-	Window.MakeDraggable(pnlTitle)
-	Window.MakeDraggable(pnlHeading)
-	#End If
 	Arrange(Root.Width, Root.Height)
 End Sub
 
 Private Sub CreateTitle
-	pnlTitle = kit.CreatePanel(Theme.Surface)
+	pnlTitle = kit.CreatePanel(Theme.SideBack)
 	Root.AddView(pnlTitle, 0, 0, 100dip, TITLE_HEIGHT)
 	pnlTitleLine = kit.CreatePanel(Theme.Line)
 	pnlTitle.AddView(pnlTitleLine, 0, TITLE_HEIGHT - 1dip, 100dip, 1dip)
@@ -139,7 +140,7 @@ End Sub
 
 Private Sub CreateSide
 	pnlSide = xui.CreatePanel("Side")
-	pnlSide.Color = Theme.Surface
+	pnlSide.Color = Theme.SideBack
 	Root.AddView(pnlSide, 0, 0, SIDE_WIDTH, 100dip)
 	pnlSide.AddView(kit.CreateButton(Me, "New_Batch", "", Lang.T("New batch"), Theme.IC_PLUS, "primary", SIDE_WIDTH - 24dip, 46dip), 12dip, 20dip, SIDE_WIDTH - 24dip, 46dip)
 
@@ -156,7 +157,7 @@ End Sub
 
 Private Sub AddSection (Key As String, Title As String, Icon As Int)
 	Dim width As Int = SIDE_WIDTH - 24dip
-	Dim p As B4XView = kit.CreateClickable(Me, "Go_Section", Key, Theme.Surface, Theme.SurfaceHover, Theme.CLEAR, 8dip)
+	Dim p As B4XView = kit.CreateClickable(Me, "Go_Section", Key, Theme.SideBack, Theme.SurfaceHover, Theme.CLEAR, 8dip)
 	pnlSide.AddView(p, 12dip, 86dip + Sections.Size * 48dip, width, 44dip)
 	Dim normal As B4XView = kit.CreateIcon(Icon, Theme.RowText, 20dip)
 	Dim active As B4XView = kit.CreateIcon(Icon, Theme.RowAccent, 20dip)
@@ -171,7 +172,6 @@ Private Sub AddSection (Key As String, Title As String, Icon As Int)
 	Dim m As Map
 	m.Initialize
 	m.Put("key", Key)
-	m.Put("title", Title)
 	m.Put("panel", p)
 	m.Put("normal", normal)
 	m.Put("active", active)
@@ -198,9 +198,8 @@ Private Sub Arrange (Width As Int, Height As Int)
 	pnlShade.SetLayoutAnimated(0, 0, TITLE_HEIGHT, Width, Height - TITLE_HEIGHT)
 	pnlSide.SetLayoutAnimated(0, 0, TITLE_HEIGHT, SIDE_WIDTH, Height - TITLE_HEIGHT)
 	pnlDrop.SetLayoutAnimated(0, 0, 0, Width, Height)
-	pnlHeading.SetLayoutAnimated(0, left, TITLE_HEIGHT, contentWidth, HEADING_HEIGHT)
-	lblHeading.SetLayoutAnimated(0, ContentMargin, 14dip, contentWidth - 2 * ContentMargin, 40dip)
-	pnlContent.SetLayoutAnimated(0, left, TITLE_HEIGHT + HEADING_HEIGHT, contentWidth, Height - TITLE_HEIGHT - HEADING_HEIGHT)
+	CloseDialog
+	pnlContent.SetLayoutAnimated(0, left, TITLE_HEIGHT + CONTENT_TOP, contentWidth, Height - TITLE_HEIGHT - CONTENT_TOP)
 	Dim toastWidth As Int = Min(520dip, contentWidth - 40dip)
 	pnlToast.SetLayoutAnimated(0, left + (contentWidth - toastWidth) / 2, Height - 148dip, toastWidth, 50dip)
 	lblToast.SetLayoutAnimated(0, 18dip, 0, toastWidth - 36dip, 50dip)
@@ -219,6 +218,7 @@ End Sub
 Private Sub UpdateSide
 	Dim selected As String = CurrentSection
 	If selected = "editor" Then selected = "templates"
+	If selected = "documents" Then selected = "history"
 	For i = 0 To Sections.Size - 1
 		Dim m As Map = Sections.Get(i)
 		Dim key As String = m.Get("key")
@@ -227,9 +227,8 @@ Private Sub UpdateSide
 		If isActive Then
 			kit.SetColors(m.Get("panel"), Theme.AccentSoft, Theme.AccentSoft, Theme.CLEAR)
 			caption.TextColor = Theme.Accent
-			lblHeading.Text = m.Get("title")
 		Else
-			kit.SetColors(m.Get("panel"), Theme.Surface, Theme.SurfaceHover, Theme.CLEAR)
+			kit.SetColors(m.Get("panel"), Theme.SideBack, Theme.SurfaceHover, Theme.CLEAR)
 			caption.TextColor = Theme.TextMain
 		End If
 		Dim normal As B4XView = m.Get("normal")
@@ -241,7 +240,6 @@ Private Sub UpdateSide
 		Dim total As B4XView = m.Get("total")
 		total.Text = TotalOf(key)
 	Next
-	If CurrentSection = "editor" Then lblHeading.Text = Lang.F("Edit texts: {1}", SectionEditor.TemplateName)
 End Sub
 
 Private Sub TotalOf (Key As String) As String
@@ -264,6 +262,64 @@ Public Sub ContentMargin As Int
 	If Compact Then Return 16dip
 	Return 28dip
 End Sub
+
+#Region Dialogs
+Public Sub DialogWidth (Wanted As Int) As Int
+	Return Min(Wanted, Root.Width - 32dip)
+End Sub
+
+Public Sub DialogHeight (Wanted As Int) As Int
+	Return Min(Wanted, Root.Height - 64dip)
+End Sub
+
+'Opens an empty box over everything and returns it, to be filled in.
+Public Sub OpenDialog (Width As Int, Height As Int) As B4XView
+	CloseDialog
+	pnlDialogShade = kit.CreateClickable(Me, "Ignore_Click", "", Theme.SHADE, Theme.SHADE, Theme.CLEAR, 0)
+	Root.AddView(pnlDialogShade, 0, 0, Root.Width, Root.Height)
+	pnlDialog = kit.CreateCard(Theme.Surface, Theme.Line, 16dip)
+	Root.AddView(pnlDialog, (Root.Width - Width) / 2, (Root.Height - Height) / 2, Width, Height)
+	pnlToast.BringToFront
+	Return pnlDialog
+End Sub
+
+Public Sub CloseDialog
+	If pnlDialog.IsInitialized = False Then Return
+	pnlDialog.RemoveViewFromParent
+	pnlDialogShade.RemoveViewFromParent
+	Dim none As B4XView
+	pnlDialog = none
+End Sub
+
+Private Sub Close_Dialog (Value As Object)
+	CloseDialog
+End Sub
+
+Private Sub Ignore_Click (Value As Object)
+End Sub
+
+'Asks before something that cannot be undone. If the user agrees, calls Action of Target with Value.
+Public Sub AskConfirm (Title As String, Text As String, YesText As String, Target As Object, Action As String, Value As Object)
+	Dim w As Int = DialogWidth(440dip)
+	Dim box As B4XView = OpenDialog(w, 206dip)
+	box.AddView(kit.CreateIcon(Theme.IC_WARNING, Theme.RowAccent, 26dip), 24dip, 24dip, 26dip, 26dip)
+	box.AddView(kit.CreateLabel(Title, 17, Theme.TextMain, True, "CENTER", "LEFT"), 62dip, 14dip, w - 84dip, 46dip)
+	box.AddView(kit.CreateLabel(Text, 14, Theme.TextMuted, False, "TOP", "LEFT"), 24dip, 66dip, w - 48dip, 66dip)
+	Dim choice As Map
+	choice.Initialize
+	choice.Put("target", Target)
+	choice.Put("action", Action)
+	choice.Put("value", Value)
+	box.AddView(kit.CreateButton(Me, "Close_Dialog", "", Lang.T("Cancel"), -1, "outline", 110dip, 42dip), w - 298dip, 146dip, 110dip, 42dip)
+	box.AddView(kit.CreateButton(Me, "Confirm_Yes", choice, YesText, -1, "primary", 158dip, 42dip), w - 180dip, 146dip, 158dip, 42dip)
+End Sub
+
+Private Sub Confirm_Yes (Choice As Object)
+	Dim m As Map = Choice
+	CloseDialog
+	CallSub2(m.Get("target"), m.Get("action"), m.Get("value"))
+End Sub
+#End Region
 
 'Short message at the bottom of the window, which goes away by itself.
 Public Sub ShowToast (Text As String)
@@ -299,9 +355,35 @@ Public Sub Redraw
 			SectionSettings.Show(pnlContent, w, h)
 		Case "about"
 			SectionAbout.Show(pnlContent, w, h)
+		Case "documents"
+			SectionDocuments.Show(pnlContent, w, h)
 		Case Else
 			pnlContent.AddView(kit.CreateLabel(Lang.T("This part is still being built."), 14, Theme.TextMuted, False, "TOP", "LEFT"), ContentMargin, 4dip, w - 2 * ContentMargin, 60dip)
 	End Select
+End Sub
+
+Public Sub IsShowing (Key As String) As Boolean
+	Return CurrentSection = Key
+End Sub
+
+'Documents of a batch in the history.
+Public Sub OpenDocuments (Id As Int, Name As String, SavedAt As String)
+	If SectionDocuments.LoadBatch(Id, Name, SavedAt) Then
+		OpenSection("documents")
+	Else
+		ShowToast(Lang.T("The files are no longer in the folder."))
+	End If
+End Sub
+
+'Adds the picture of a template, or its icon when there is none.
+Public Sub TemplatePicture (Parent As B4XView, Template As Map, Width As Int, Height As Int)
+	Dim included As Int = Template.Get("included")
+	If included = 1 And TemplateLibrary.WasEdited(Template) = False Then
+		Dim fileName As String = Template.Get("file_name")
+		kit.AddPicture(Parent, "thumb_" & fileName.SubString2(0, fileName.LastIndexOf(".")) & ".png", 14dip, 14dip, Width - 28dip, Height - 28dip)
+	Else
+		Parent.AddView(kit.CreateFormatIcon(Template.Get("format"), 64dip), (Width - 64dip) / 2, (Height - 64dip) / 2, 64dip, 64dip)
+	End If
 End Sub
 
 Public Sub OpenSection (Key As String)
@@ -320,7 +402,7 @@ End Sub
 
 Public Sub UseTemplate (Id As Int)
 	If SectionBatch.IsGenerating Then Return
-	SectionBatch.ClearResult
+	SectionBatch.Restart
 	mBatch.SetTemplate(Database.GetTemplate(Id))
 	OpenSection("batch")
 End Sub
@@ -353,8 +435,8 @@ End Sub
 'Accepts any chosen or dropped file and decides what to do with it.
 Private Sub ReceiveFile (Folder As String, FileName As String) As Boolean
 	Dim format As String = TemplateLibrary.FormatOf(FileName)
-	If format = "" Then Return False
-	SectionBatch.ClearResult
+	If format = "" Or format = "PDF" Or format = "ZIP" Then Return False
+	SectionBatch.Restart
 	If format = "XLSX" Then
 		mBatch.SetExcel(Folder, FileName)
 	Else
@@ -406,12 +488,24 @@ Private Sub Window_Button (Value As Object)
 		Case "maximize"
 			Window.ToggleMaximize
 		Case "close"
-			Window.CloseWindow
+			If SectionBatch.IsGenerating Then
+				AskConfirm(Lang.T("Close LoteDoc?"), Lang.T("The documents are still being generated and will be lost."), Lang.T("Close"), Me, "Close_Window", "")
+			Else If CurrentSection = "editor" And SectionEditor.HasChanges Then
+				AskConfirm(Lang.T("Close LoteDoc?"), Lang.T("The changes to the template were not saved."), Lang.T("Close"), Me, "Close_Window", "")
+			Else
+				Window.CloseWindow
+			End If
 	End Select
 End Sub
 #End If
 
-'Kind: any, excel or import (only adds the template to the library).
+#If B4J
+Private Sub Close_Window (Value As Object)
+	Window.CloseWindow
+End Sub
+#End If
+
+'Kind: any, template, excel or import (only adds the template to the library).
 Private Sub Choose_File (Kind As Object)
 	#If B4J
 	If SectionBatch.IsGenerating Then Return
@@ -427,7 +521,7 @@ Private Sub Choose_File (Kind As Object)
 		types.AddAll(Array As String("*.pptx", "*.docx", "*.html", "*.htm"))
 	End If
 	If wanted = "any" Then description = Lang.T("Templates and Excel list")
-	If wanted <> "import" Then types.Add("*.xlsx")
+	If wanted = "any" Or wanted = "excel" Then types.Add("*.xlsx")
 	chooser.Title = description
 	chooser.SetExtensionFilter(description, types)
 	Dim path As String = chooser.ShowOpen(B4XPages.GetNativeParent(Me))
@@ -471,10 +565,18 @@ Private Sub Use_Template (Id As Object)
 End Sub
 
 Private Sub New_Batch (Value As Object)
-	If SectionBatch.IsGenerating = False Then
-		SectionBatch.ClearResult
-		mBatch.Clear
+	If SectionBatch.IsGenerating Then
+		OpenSection("batch")
+	Else If SectionBatch.HasWork Then
+		AskConfirm(Lang.T("Start a new batch?"), Lang.T("The template, the list and the corrections of the current batch are lost."), Lang.T("Start again"), Me, "Clear_Batch", "")
+	Else
+		Clear_Batch("")
 	End If
+End Sub
+
+Private Sub Clear_Batch (Value As Object)
+	SectionBatch.Restart
+	mBatch.Clear
 	OpenSection("batch")
 End Sub
 

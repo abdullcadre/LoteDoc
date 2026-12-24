@@ -94,6 +94,10 @@ public void setup(Object form) {
 		}
 	});
 
+	scene.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, e -> {
+		if (e.getDeltaY() != 0 && wheel(e.getTarget(), e.getDeltaY())) e.consume();
+	});
+
 	scene.setOnDragOver(e -> {
 		if (e.getDragboard().hasFiles()) e.acceptTransferModes(javafx.scene.input.TransferMode.COPY);
 		e.consume();
@@ -112,6 +116,32 @@ public void setup(Object form) {
 		e.consume();
 		ba.raiseEventFromUI(this, "window_drop", sb.toString());
 	});
+}
+
+//Mouse wheel: three times faster than JavaFX, and smooth.
+private javafx.scene.control.ScrollPane scrolling;
+private double goal;
+private javafx.animation.Timeline glide;
+
+private boolean wheel(Object target, double delta) {
+	javafx.scene.Node n = target instanceof javafx.scene.Node ? (javafx.scene.Node) target : null;
+	for (; n != null; n = n.getParent()) {
+		if (!(n instanceof javafx.scene.control.ScrollPane)) continue;
+		javafx.scene.control.ScrollPane s = (javafx.scene.control.ScrollPane) n;
+		if (s.getContent() == null) continue;
+		double hidden = s.getContent().getBoundsInLocal().getHeight() - s.getViewportBounds().getHeight();
+		if (hidden < 2) continue;
+		boolean moving = glide != null && glide.getStatus() == javafx.animation.Animation.Status.RUNNING && scrolling == s;
+		double from = moving ? goal : s.getVvalue();
+		goal = Math.max(0, Math.min(1, from - delta * 3 / hidden));
+		if (glide != null) glide.stop();
+		scrolling = s;
+		glide = new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.millis(160),
+			new javafx.animation.KeyValue(s.vvalueProperty(), goal, javafx.animation.Interpolator.EASE_OUT)));
+		glide.play();
+		return true;
+	}
+	return false;
 }
 
 //1 = left, 2 = right, 4 = top, 8 = bottom; corners add two values

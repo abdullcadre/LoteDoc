@@ -4,7 +4,7 @@ ModulesStructureVersion=1
 Type=Class
 Version=9.85
 @EndOfDesignText@
-'The batch being prepared: template, participants, placeholders and document generation.
+'The batch being prepared: template, participants, where each field comes from, and the documents.
 Sub Class_Globals
 	Private mEngine As Engine
 	Public Template As Map
@@ -13,11 +13,16 @@ Sub Class_Globals
 	Public People As List
 	Public Placeholders As List
 	Public ErrorText As String
+	Private Titles As Map
+	Private Sources As Map
 	Private Chosen As List
-	Private Finished As List
+	Private Results As List
 	Private UsedNames As Map
-	Private CurrentFolder As String
+	Private WorkFolder As String
+	Private NamedFolder As String
+	Private CurrentOutput As String
 	Private CurrentNumber As Int
+	Private mFormat As String
 End Sub
 
 Public Sub Initialize
@@ -25,7 +30,10 @@ Public Sub Initialize
 	Headings.Initialize
 	People.Initialize
 	Placeholders.Initialize
+	Titles.Initialize
+	Sources.Initialize
 	Chosen.Initialize
+	Results.Initialize
 End Sub
 
 #Region Template and Excel
@@ -34,6 +42,7 @@ Public Sub Clear
 	ErrorText = ""
 	ExcelFile = ""
 	Headings.Clear
+	Titles.Clear
 	People.Clear
 End Sub
 
@@ -41,8 +50,14 @@ Public Sub HasTemplate As Boolean
 	Return Template.IsInitialized
 End Sub
 
+Public Sub TemplateFormat As String
+	If HasTemplate = False Then Return ""
+	Return Template.Get("format")
+End Sub
+
 Public Sub SetTemplate (NewTemplate As Map)
 	Template = NewTemplate
+	Sources.Clear
 	ReloadTemplate
 	SelectComplete
 End Sub
@@ -59,12 +74,14 @@ Public Sub ReloadTemplate
 		RemoveTemplate
 		ErrorText = Lang.T("The template could not be read. Open it in its own program and save it again.")
 	End Try
+	FindSources
 End Sub
 
 Public Sub RemoveTemplate
 	Dim none As Map
 	Template = none
 	Placeholders.Clear
+	Sources.Clear
 End Sub
 
 Private Sub TemplatePath As String
@@ -88,7 +105,9 @@ Public Sub SetExcel (Folder As String, FileName As String)
 	End If
 	ExcelFile = FileName
 	Headings.Clear
+	Titles.Clear
 	People.Clear
+	Sources.Clear
 	Dim header() As String = rows.Get(0)
 	Dim columnNames As List
 	columnNames.Initialize
@@ -96,6 +115,7 @@ Public Sub SetExcel (Folder As String, FileName As String)
 		Dim heading As String = mEngine.Normalize(header(c))
 		If heading <> "" And Headings.IndexOf(heading) = -1 Then
 			Headings.Add(heading)
+			Titles.Put(heading, header(c))
 			columnNames.Add(heading)
 		Else
 			columnNames.Add("")
@@ -109,22 +129,69 @@ Public Sub SetExcel (Folder As String, FileName As String)
 			Dim name As String = columnNames.Get(c)
 			If name <> "" Then data.Put(name, row(c))
 		Next
-		Dim person As Map
-		person.Initialize
-		person.Put("data", data)
-		person.Put("selected", True)
-		People.Add(person)
+		AddPerson(data)
 	Next
+	FindSources
 	SelectComplete
+End Sub
+
+'Heading as written in the Excel file.
+Public Sub TitleOf (Heading As String) As String
+	Return Titles.GetDefault(Heading, Heading)
 End Sub
 #End Region
 
-#Region Checks
-'Where a placeholder comes from: excel, auto, or common (same value for everyone, typed in the batch).
-Public Sub SourceOf (Placeholder As String) As String
-	If Headings.IndexOf(Placeholder) >= 0 Then Return "excel"
+#Region Where each field comes from
+'Fills in the source of the fields that do not have one yet.
+Private Sub FindSources
+	For i = 0 To Placeholders.Size - 1
+		Dim name As String = Placeholders.Get(i)
+		If Sources.ContainsKey(name) = False Then Sources.Put(name, GuessSource(name))
+	Next
+End Sub
+
+Private Sub GuessSource (Placeholder As String) As String
+	If Headings.IndexOf(Placeholder) >= 0 Then Return "excel:" & Placeholder
 	If Placeholder = "numero" Or Placeholder = "data_emissao" Then Return "auto"
+	'"Nome completo" is good for {{nome}}
+	For i = 0 To Headings.Size - 1
+		Dim heading As String = Headings.Get(i)
+		If heading.StartsWith(Placeholder & "_") And Placeholders.IndexOf(heading) = -1 Then Return "excel:" & heading
+	Next
 	Return "common"
+End Sub
+
+'Source: excel:heading, common (same value for everyone) or auto.
+Public Sub SetSource (Placeholder As String, Source As String)
+	Sources.Put(Placeholder, Source)
+	SelectComplete
+End Sub
+
+'Returns excel, common or auto.
+Public Sub SourceOf (Placeholder As String) As String
+	Dim s As String = Sources.GetDefault(Placeholder, "common")
+	If s.StartsWith("excel:") Then Return "excel"
+	Return s
+End Sub
+
+'Excel heading used by a field; empty if it does not come from Excel.
+Public Sub ColumnOf (Placeholder As String) As String
+	Dim s As String = Sources.GetDefault(Placeholder, "common")
+	If s.StartsWith("excel:") Then Return s.SubString(6)
+	Return ""
+End Sub
+
+Public Sub UnusedHeadings As List
+	Dim result As List
+	result.Initialize
+	For i = 0 To Headings.Size - 1
+		Dim used As Boolean = False
+		For j = 0 To Placeholders.Size - 1
+			If ColumnOf(Placeholders.Get(j)) = Headings.Get(i) Then used = True
+		Next
+		If used = False Then result.Add(Headings.Get(i))
+	Next
+	Return result
 End Sub
 
 'Common values are remembered for the next batch.
@@ -136,22 +203,76 @@ Public Sub SaveCommonValue (Placeholder As String, Value As String)
 	Database.SaveSetting("common_" & Placeholder, Value.Trim)
 End Sub
 
+'All the values of a person: Excel columns and template fields. Number is only used if the template asks for it.
+Private Sub ValuesOf (Data As Map, Number As Int) As Map
+	Dim values As Map
+	values.Initialize
+	For i = 0 To Headings.Size - 1
+		values.Put(Headings.Get(i), Data.GetDefault(Headings.Get(i), ""))
+	Next
+	For i = 0 To Placeholders.Size - 1
+		Dim name As String = Placeholders.Get(i)
+		Select SourceOf(name)
+			Case "excel"
+				values.Put(name, Data.GetDefault(ColumnOf(name), ""))
+			Case "common"
+				values.Put(name, CommonValue(name))
+			Case Else
+				If name = "numero" Then
+					values.Put(name, TemplateLibrary.FormatNumber(Number))
+				Else
+					values.Put(name, mEngine.LongDate(DateTime.Now))
+				End If
+		End Select
+	Next
+	Return values
+End Sub
+
+'Value a field will have for the first participant.
+Public Sub ExampleOf (Placeholder As String) As String
+	If People.Size = 0 Then Return ""
+	Return ValuesOf(PersonData(0), TemplateLibrary.NextNumber).GetDefault(Placeholder, "")
+End Sub
+#End Region
+
+#Region Participants
+Public Sub PersonData (Index As Int) As Map
+	Dim p As Map = People.Get(Index)
+	Return p.Get("data")
+End Sub
+
+Public Sub AddPerson (Data As Map)
+	Dim person As Map
+	person.Initialize
+	person.Put("data", Data)
+	person.Put("selected", True)
+	People.Add(person)
+End Sub
+
+Public Sub SavePerson (Index As Int, Data As Map)
+	Dim p As Map = People.Get(Index)
+	p.Put("data", Data)
+	p.Put("selected", ProblemOf(Index) = "")
+End Sub
+
+Public Sub RemovePerson (Index As Int)
+	People.RemoveAt(Index)
+End Sub
+
 Private Sub SelectComplete
 	For i = 0 To People.Size - 1
-		Dim p As Map = People.Get(i)
-		p.Put("selected", ProblemOf(i) = "")
+		SelectPerson(i, ProblemOf(i) = "")
 	Next
 End Sub
 
 'Empty text if everything the template needs from Excel is filled in.
 Public Sub ProblemOf (Index As Int) As String
-	Dim p As Map = People.Get(Index)
-	Dim data As Map = p.Get("data")
+	Dim data As Map = PersonData(Index)
 	For i = 0 To Placeholders.Size - 1
-		Dim name As String = Placeholders.Get(i)
-		If SourceOf(name) = "excel" Then
-			Dim value As String = data.GetDefault(name, "")
-			If value = "" Then Return Lang.F("Missing: {1}", TemplateLibrary.PlaceholderLabel(name))
+		Dim column As String = ColumnOf(Placeholders.Get(i))
+		If column <> "" Then
+			Dim value As String = data.GetDefault(column, "")
+			If value = "" Then Return Lang.F("Missing: {1}", TitleOf(column))
 		End If
 	Next
 	Return ""
@@ -175,53 +296,110 @@ Public Sub CountSelected As Int
 	Return n
 End Sub
 
-'Explains why the batch cannot be generated yet. Empty text when it is ready.
-Public Sub Obstacle As String
+'True when everyone with complete data is ticked.
+Public Sub AllSelected As Boolean
+	Dim n As Int = 0
+	For i = 0 To People.Size - 1
+		If ProblemOf(i) = "" Then
+			n = n + 1
+			If IsSelected(i) = False Then Return False
+		End If
+	Next
+	Return n > 0
+End Sub
+
+'People with missing data stay unticked.
+Public Sub SelectAll (Yes As Boolean)
+	For i = 0 To People.Size - 1
+		SelectPerson(i, Yes And ProblemOf(i) = "")
+	Next
+End Sub
+
+Public Sub InvertSelection
+	For i = 0 To People.Size - 1
+		SelectPerson(i, Not(IsSelected(i)) And ProblemOf(i) = "")
+	Next
+End Sub
+#End Region
+
+#Region Checks
+'Explains why it is not possible to leave a step. Empty text when it is complete.
+Public Sub ObstacleFiles As String
 	If HasTemplate = False Then Return Lang.T("Choose a template.")
 	If People.Size = 0 Then Return Lang.T("Choose the Excel file with the participants.")
+	Return ""
+End Sub
+
+Public Sub ObstacleFields As String
 	For i = 0 To Placeholders.Size - 1
 		Dim name As String = Placeholders.Get(i)
 		If SourceOf(name) = "common" Then
-			If CommonValue(name) = "" Then Return Lang.F("Fill in {1} above, or add that column to the Excel file.", TemplateLibrary.PlaceholderLabel(name))
+			If CommonValue(name) = "" Then Return Lang.F("Fill in {1}, or choose its Excel column.", TemplateLibrary.PlaceholderLabel(name))
 		End If
 	Next
+	Return ""
+End Sub
+
+Public Sub ObstaclePeople As String
 	If CountSelected = 0 Then Return Lang.T("Tick at least one participant.")
 	For i = 0 To People.Size - 1
-		If IsSelected(i) And ProblemOf(i) <> "" Then Return Lang.T("Some ticked participants have missing data. Correct the Excel file or untick them.")
+		If IsSelected(i) And ProblemOf(i) <> "" Then Return Lang.T("Some ticked participants have missing data. Correct them or untick them.")
 	Next
 	Return ""
 End Sub
 #End Region
 
-#Region Generation
-Private Sub BatchName As String
-	Dim name As String = ""
-	If People.Size > 0 Then
-		Dim p As Map = People.Get(0)
-		Dim data As Map = p.Get("data")
-		name = data.GetDefault("evento", "")
-	End If
-	If name = "" And Placeholders.IndexOf("evento") >= 0 Then name = CommonValue("evento")
-	If name = "" Then name = TemplateLibrary.DisplayName(Template)
+#Region File names
+Public Sub NamePattern As String
+	Return Database.GetSetting("name_pattern", "{{nome}}_{{curso}}")
+End Sub
+
+Public Sub ExampleName As String
+	For i = 0 To People.Size - 1
+		If IsSelected(i) Then Return SafeName(ValuesOf(PersonData(i), TemplateLibrary.NextNumber), 0)
+	Next
+	Return ""
+End Sub
+
+Private Sub SafeName (Values As Map, Index As Int) As String
+	Dim name As String = mEngine.SafeFileName(mEngine.FillText(NamePattern, Values))
+	If name = "" Then name = Lang.T("document") & "_" & (Index + 1)
 	Return name
 End Sub
 
-'Prepares the folder and the template. Then call GenerateOne for each position from 0 to TotalToGenerate - 1.
-Public Sub StartGeneration
-	ErrorText = ""
+'If the batch already has that name, adds _2, _3...
+Private Sub UniqueName (Name As String) As String
+	Dim result As String = Name
+	Dim n As Int = 2
+	Do While UsedNames.ContainsKey(result.ToLowerCase)
+		result = Name & "_" & n
+		n = n + 1
+	Loop
+	UsedNames.Put(result.ToLowerCase, True)
+	Return result
+End Sub
+
+Public Sub BatchName As String
+	Dim name As String = ""
+	If People.Size > 0 Then name = ValuesOf(PersonData(0), 1).GetDefault("evento", "")
+	If name = "" Then name = TemplateLibrary.DisplayName(Template)
+	Return name
+End Sub
+#End Region
+
+#Region Generation
+'1. StartGeneration. 2. GenerateOne for each position up to TotalToGenerate - 1.
+'3. If the format needs PDF, convert WorkFiles. 4. FinishGeneration.
+'Format: pdf, original or both.
+Public Sub StartGeneration (Format As String)
+	mFormat = Format
 	Chosen.Clear
-	Finished.Initialize
+	Results.Clear
 	UsedNames.Initialize
 	For i = 0 To People.Size - 1
 		If IsSelected(i) Then Chosen.Add(People.Get(i))
 	Next
-	Dim base As String = TemplateLibrary.DocumentsFolder
-	Dim oldFormat As String = DateTime.DateFormat
-	DateTime.DateFormat = "yyyy-MM-dd HH.mm.ss"
-	Dim name As String = mEngine.SafeFileName(BatchName).Replace("_", " ") & " " & DateTime.Date(DateTime.Now)
-	DateTime.DateFormat = oldFormat
-	File.MakeDir(base, name)
-	CurrentFolder = File.Combine(base, name)
+	WorkFolder = TemplateLibrary.NewWorkFolder
 	CurrentNumber = TemplateLibrary.NextNumber
 	mEngine.LoadTemplate(TemplatePath, Template.Get("format"))
 End Sub
@@ -230,63 +408,105 @@ Public Sub TotalToGenerate As Int
 	Return Chosen.Size
 End Sub
 
-Public Sub OutputFolder As String
-	Return CurrentFolder
-End Sub
-
+'The documents are first created with plain names, which every converter accepts.
 Public Sub GenerateOne (Index As Int)
 	Dim p As Map = Chosen.Get(Index)
-	Dim data As Map = p.Get("data")
-	Dim values As Map
-	values.Initialize
+	Dim values As Map = ValuesOf(p.Get("data"), CurrentNumber)
 	Dim number As String = ""
-	For i = 0 To Placeholders.Size - 1
-		Dim name As String = Placeholders.Get(i)
-		Select SourceOf(name)
-			Case "excel"
-				values.Put(name, data.Get(name))
-			Case "common"
-				values.Put(name, CommonValue(name))
-			Case Else
-				If name = "numero" Then
-					number = TemplateLibrary.FormatNumber(CurrentNumber)
-					CurrentNumber = CurrentNumber + 1
-					values.Put(name, number)
-				Else
-					values.Put(name, mEngine.LongDate(DateTime.Now))
-				End If
-		End Select
-	Next
-	Dim templateFile As String = Template.Get("file_name")
-	Dim extension As String = templateFile.SubString(templateFile.LastIndexOf("."))
-	mEngine.Fill(values, File.Combine(CurrentFolder, DocumentName(data, Index) & extension))
-	Dim done As Map
-	done.Initialize
-	done.Put("number", number)
-	done.Put("data", mEngine.ToJson(values))
-	Finished.Add(done)
-End Sub
-
-'Name_Course; if the batch already has one, adds _2, _3...
-Private Sub DocumentName (Data As Map, Index As Int) As String
-	Dim text As String = Data.GetDefault("nome", "")
-	If text = "" Then text = Data.GetDefault(Headings.Get(0), "")
-	Dim course As String = Data.GetDefault("curso", "")
-	If course <> "" Then text = text & " " & course
-	Dim base As String = mEngine.SafeFileName(text)
-	If base = "" Then base = "document_" & (Index + 1)
-	Dim name As String = base
-	Dim n As Int = 2
-	Do While UsedNames.ContainsKey(name.ToLowerCase)
-		name = base & "_" & n
-		n = n + 1
+	If UsesNumber Then
+		number = values.Get("numero")
+		CurrentNumber = CurrentNumber + 1
+	End If
+	Dim plain As String = Index + 1
+	Do While plain.Length < 5
+		plain = "0" & plain
 	Loop
-	UsedNames.Put(name.ToLowerCase, True)
-	Return name
+	mEngine.Fill(values, File.Combine(WorkFolder, plain & Extension))
+	Dim r As Map
+	r.Initialize
+	r.Put("plain", plain)
+	r.Put("name", UniqueName(SafeName(values, Index)))
+	r.Put("number", number)
+	r.Put("data", mEngine.ToJson(values))
+	Results.Add(r)
 End Sub
 
-Public Sub FinishGeneration
-	If Placeholders.IndexOf("numero") >= 0 And SourceOf("numero") = "auto" Then TemplateLibrary.SaveNextNumber(CurrentNumber)
-	Database.InsertBatch(BatchName, Template.Get("id"), Template.Get("file_name"), CurrentFolder, Finished)
+Private Sub UsesNumber As Boolean
+	Return Placeholders.IndexOf("numero") >= 0 And SourceOf("numero") = "auto"
+End Sub
+
+Private Sub Extension As String
+	Dim fileName As String = Template.Get("file_name")
+	Return fileName.SubString(fileName.LastIndexOf("."))
+End Sub
+
+Public Sub WorkFiles As List
+	Dim paths As List
+	paths.Initialize
+	For i = 0 To Results.Size - 1
+		Dim r As Map = Results.Get(i)
+		paths.Add(File.Combine(WorkFolder, r.Get("plain") & Extension))
+	Next
+	Return paths
+End Sub
+
+'Gives the files their names, puts them in the folder or in a ZIP and saves the batch in the history.
+'Returns how many could not be converted to PDF; those stay in the format of the template.
+Public Sub FinishGeneration (AsZip As Boolean) As Int
+	Dim base As String = TemplateLibrary.DocumentsFolder
+	Dim oldFormat As String = DateTime.DateFormat
+	DateTime.DateFormat = "yyyy-MM-dd HH.mm.ss"
+	Dim name As String = mEngine.SafeFileName(BatchName).Replace("_", " ") & " " & DateTime.Date(DateTime.Now)
+	DateTime.DateFormat = oldFormat
+	If AsZip Then
+		File.MakeDir(WorkFolder, "named")
+		NamedFolder = File.Combine(WorkFolder, "named")
+	Else
+		File.MakeDir(base, name)
+		NamedFolder = File.Combine(base, name)
+	End If
+	CurrentOutput = NamedFolder
+
+	Dim failed As Int = 0
+	For i = 0 To Results.Size - 1
+		Dim r As Map = Results.Get(i)
+		Dim plain As String = r.Get("plain")
+		Dim fileName As String = r.Get("name") & Extension
+		Dim hasPdf As Boolean = (mFormat <> "original" And File.Exists(WorkFolder, plain & ".pdf"))
+		If mFormat <> "original" And hasPdf = False Then failed = failed + 1
+		If mFormat <> "pdf" Or hasPdf = False Then File.Copy(WorkFolder, plain & Extension, NamedFolder, fileName)
+		If hasPdf Then
+			fileName = r.Get("name") & ".pdf"
+			File.Copy(WorkFolder, plain & ".pdf", NamedFolder, fileName)
+		End If
+		r.Put("file_name", fileName)
+	Next
+	If AsZip Then
+		CurrentOutput = File.Combine(base, name & ".zip")
+		mEngine.ZipFolder(NamedFolder, CurrentOutput)
+	End If
+	If UsesNumber Then TemplateLibrary.SaveNextNumber(CurrentNumber)
+	Database.InsertBatch(BatchName, Template.Get("id"), Template.Get("file_name"), CurrentOutput, Results)
+	Return failed
+End Sub
+
+'Folder or ZIP file of the last batch.
+Public Sub OutputPath As String
+	Return CurrentOutput
+End Sub
+
+'Where the finished files can be opened, also when they were saved in a ZIP.
+Public Sub FilesFolder As String
+	Return NamedFolder
+End Sub
+
+Public Sub FileNames As List
+	Dim names As List
+	names.Initialize
+	For i = 0 To Results.Size - 1
+		Dim r As Map = Results.Get(i)
+		names.Add(r.Get("file_name"))
+	Next
+	Return names
 End Sub
 #End Region

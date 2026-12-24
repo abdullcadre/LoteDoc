@@ -10,7 +10,7 @@ Sub Process_Globals
 	Private IsOpen As Boolean
 	Private Folder As String
 	Private Const DB_NAME As String = "lotedoc.db"
-	Private Const SCHEMA_VERSION As Int = 1
+	Private Const SCHEMA_VERSION As Int = 2
 End Sub
 
 Public Sub Open
@@ -50,6 +50,7 @@ Private Sub UpdateSchema
 	Dim current As Int = Count("PRAGMA user_version")
 	If current >= SCHEMA_VERSION Then Return
 	If current < 1 Then CreateSchema1
+	If current < 2 Then CreateSchema2
 	db.ExecNonQuery("PRAGMA user_version = " & SCHEMA_VERSION)
 End Sub
 
@@ -89,6 +90,11 @@ Private Sub CreateSchema1
 		data TEXT NOT NULL)"$)
 	db.ExecNonQuery("CREATE INDEX IF NOT EXISTS ix_participants_batch ON participants (batch_id, position)")
 	db.ExecNonQuery("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
+End Sub
+
+Private Sub CreateSchema2
+	'Name of the file created for each participant
+	db.ExecNonQuery("ALTER TABLE participants ADD COLUMN file_name TEXT")
 End Sub
 
 Private Sub Count (Query As String) As Int
@@ -185,16 +191,16 @@ End Sub
 #End Region
 
 #Region Batches
-'People: list of Map with number (String) and data (JSON).
-Public Sub InsertBatch (Name As String, TemplateId As Int, TemplateFile As String, OutputFolder As String, People As List)
+'OutputPath: folder or ZIP file. People: list of Map with number, data (JSON) and file_name.
+Public Sub InsertBatch (Name As String, TemplateId As Int, TemplateFile As String, OutputPath As String, People As List)
 	db.BeginTransaction
 	Try
 		db.ExecNonQuery2("INSERT INTO batches (name, status, template_id, template_file, folder, total, created_at, updated_at) VALUES (?, 'generated', ?, ?, ?, ?, ?, ?)", _
-			Array(Name, TemplateId, TemplateFile, OutputFolder, People.Size, DateTime.Now, DateTime.Now))
+			Array(Name, TemplateId, TemplateFile, OutputPath, People.Size, DateTime.Now, DateTime.Now))
 		Dim id As Int = Count("SELECT MAX(id) FROM batches")
 		For i = 0 To People.Size - 1
 			Dim p As Map = People.Get(i)
-			db.ExecNonQuery2("INSERT INTO participants (batch_id, position, number, data) VALUES (?, ?, ?, ?)", Array(id, i, p.Get("number"), p.Get("data")))
+			db.ExecNonQuery2("INSERT INTO participants (batch_id, position, number, data, file_name) VALUES (?, ?, ?, ?, ?)", Array(id, i, p.Get("number"), p.Get("data"), p.Get("file_name")))
 		Next
 		db.TransactionSuccessful
 	Catch
@@ -223,6 +229,18 @@ Public Sub ListBatches (Limit As Int) As List
 		m.Put("total", rs.GetInt("total"))
 		m.Put("created_at", rs.GetLong("created_at"))
 		result.Add(m)
+	Loop
+	rs.Close
+	Return result
+End Sub
+
+'File names of the documents of a batch, in order.
+Public Sub ListFiles (BatchId As Int) As List
+	Dim result As List
+	result.Initialize
+	Dim rs As ResultSet = db.ExecQuery("SELECT file_name FROM participants WHERE file_name IS NOT NULL AND batch_id = " & BatchId & " ORDER BY position")
+	Do While rs.NextRow
+		result.Add(rs.GetString("file_name"))
 	Loop
 	rs.Close
 	Return result

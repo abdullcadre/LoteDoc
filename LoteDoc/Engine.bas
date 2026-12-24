@@ -55,6 +55,25 @@ Public Sub SafeFileName (Text As String) As String
 	Return native.RunMethod("safeFileName", Array(Text))
 End Sub
 
+'Replaces the placeholders in a line of text; unknown ones disappear.
+Public Sub FillText (Text As String, Values As Map) As String
+	Return native.RunMethod("fillText", Array(Text, Values))
+End Sub
+
+'Puts all the files of a folder in a ZIP.
+Public Sub ZipFolder (Folder As String, Target As String)
+	native.RunMethod("zipFolder", Array(Folder, Target))
+End Sub
+
+Public Sub Unzip (Path As String, Folder As String)
+	native.RunMethod("unzip", Array(Path, Folder))
+End Sub
+
+'Deletes what is inside the app's own Temp folder. Any other folder is refused.
+Public Sub EmptyTemp (Folder As String)
+	native.RunMethod("emptyTemp", Array(Folder))
+End Sub
+
 Public Sub ToJson (Values As Map) As String
 	Return native.RunMethod("toJson", Array(Values))
 End Sub
@@ -535,6 +554,58 @@ public java.util.List<Object> readExcel(String path) throws Exception {
 }
 
 //---- Other
+public static String fillText(String text, java.util.Map<Object, Object> values) {
+	java.util.regex.Matcher m = MARK.matcher(text);
+	StringBuilder r = new StringBuilder();
+	int last = 0;
+	while (m.find()) {
+		Object v = values.get(normalize(m.group(1)));
+		r.append(text, last, m.start()).append(v == null ? "" : v);
+		last = m.end();
+	}
+	return r.append(text, last, text.length()).toString();
+}
+
+public static void zipFolder(String folder, String target) throws java.io.IOException {
+	java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(target)));
+	try {
+		java.io.File[] files = new java.io.File(folder).listFiles();
+		java.util.Arrays.sort(files);
+		for (java.io.File f : files) {
+			if (!f.isFile()) continue;
+			z.putNextEntry(new java.util.zip.ZipEntry(f.getName()));
+			java.io.InputStream in = new java.io.FileInputStream(f);
+			try { z.write(readAll(in)); } finally { in.close(); }
+			z.closeEntry();
+		}
+	} finally {
+		z.close();
+	}
+}
+
+public static void unzip(String path, String folder) throws java.io.IOException {
+	for (java.util.Map.Entry<String, byte[]> e : openZip(path).entrySet()) {
+		//Only the file name, so nothing is written outside the folder
+		java.io.OutputStream o = new java.io.FileOutputStream(new java.io.File(folder, new java.io.File(e.getKey()).getName()));
+		try { o.write(e.getValue()); } finally { o.close(); }
+	}
+}
+
+public static void emptyTemp(String folder) {
+	java.io.File f = new java.io.File(folder);
+	if (!f.getName().equals("Temp")) return;
+	deleteInside(f);
+}
+
+private static void deleteInside(java.io.File folder) {
+	java.io.File[] files = folder.listFiles();
+	if (files == null) return;
+	for (java.io.File f : files) {
+		if (f.isDirectory() && !java.nio.file.Files.isSymbolicLink(f.toPath())) deleteInside(f);
+		f.delete();
+	}
+}
+
 public static String toJson(java.util.Map<Object, Object> m) {
 	StringBuilder b = new StringBuilder("{");
 	for (java.util.Map.Entry<Object, Object> e : m.entrySet()) {
@@ -559,7 +630,7 @@ private static void quote(StringBuilder b, String s) {
 
 //Removes what Windows does not accept in file names and limits the length.
 public static String safeFileName(String s) {
-	s = s.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", " ").trim().replaceAll("\\s+", "_");
+	s = s.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", " ").trim().replaceAll("[\\s_]+", "_");
 	if (s.length() > 100) s = s.substring(0, 100);
 	return s.replaceAll("[._]+$", "");
 }
