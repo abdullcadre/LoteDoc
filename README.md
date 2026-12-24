@@ -8,8 +8,8 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese.
 
-> **Project status: design complete, development starting.**
-> The screens below are from the interactive prototype. The nine templates and the icons are finished and included in this repository. There is no installable version yet.
+> **Project status: in development, version 0.1.0.**
+> The first code is in place: the app window, side menu and local database. It does not generate documents yet, and there is no installable version. The screens below are from the interactive prototype. The nine templates and the icons are finished.
 
 ![Home screen](docs/images/home.png)
 
@@ -197,28 +197,36 @@ Android has no offline converter equivalent to LibreOffice or Microsoft Office, 
 
 ```text
 LoteDoc/
+├── LoteDoc/                  B4X source code
+│   ├── B4XMainPage.bas       Window layout, side menu and sections
+│   ├── BaseDados.bas         SQLite access and database schema
+│   ├── Tema.bas              Colours and version number
+│   ├── UIKit.bas             Reusable labels and images
+│   ├── B4J/LoteDoc.b4j       Windows project
+│   ├── B4A/LoteDoc.b4a       Android project
+│   ├── B4i/                  Created by the B4XPages template, not used
+│   └── Shared Files/         Images shared by both apps
 ├── Assets/Icons/
-│   ├── lotedoc.svg       App icon source
-│   ├── windows/          ICO and PNG for the desktop app
-│   ├── android/res/      Launcher icons, including adaptive and themed
-│   ├── play-store/       Store icon and feature graphic
-│   └── ui/               Interface icons
-├── Modelos/              Included templates and the sample spreadsheet
-├── docs/images/          Images used in this README
-├── B4A/                  Android project (to be added)
-├── B4J/                  Windows project (to be added)
-└── Shared Files/         Files shared by both apps (to be added)
+│   ├── lotedoc.svg           App icon source
+│   ├── windows/              ICO and PNG for the desktop app
+│   ├── android/res/          Launcher icons, including adaptive and themed
+│   ├── play-store/           Store icon and feature graphic
+│   └── ui/                   Interface icons
+├── Modelos/                  Included templates and the sample spreadsheet
+└── docs/images/              Images used in this README
 ```
 
 ![App icon and interface icons](docs/images/icons.png)
 
 ## Building
 
-The B4X projects have not been added yet. Once they are, the plan is:
+**Run from source.** Open `LoteDoc/B4J/LoteDoc.b4j` in B4J and press *Run*. It needs the `jSQL` library and the SQLite JDBC driver. During development the database is created in `LoteDoc/B4J/Objects/Dados/`.
 
-**Windows (EXE).** Open the project in `B4J/`, then use *Project > Build Standalone Package*. This bundles the Java runtime, so users do not need to install Java. The program runs from its own folder.
+The release builds are planned as follows:
 
-**Android (APK).** Open the project in `B4A/`, select *Release*, and compile with the project's signing key.
+**Windows (EXE).** In B4J, use *Project > Build Standalone Package*. This bundles the Java runtime, so users do not need to install Java. The program runs from its own folder.
+
+**Android (APK).** Open `LoteDoc/B4A/LoteDoc.b4a` in B4A, select *Release*, and compile with the project's signing key.
 
 **Google Play (AAB).** Google Play requires new apps to be uploaded as an Android App Bundle, so the store version is built as an AAB with the same signing key.
 
@@ -229,7 +237,9 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] Interface design and interactive prototype
 - [x] Nine templates and a sample spreadsheet
 - [x] App, store and interface icons
-- [ ] B4XPages project for B4J and B4A
+- [x] B4XPages project for B4J and B4A
+- [x] App window, side menu and database (0.1.0)
+- [ ] Generation engine: placeholders in HTML, DOCX and PPTX
 - [ ] 1.0: templates, data, generation, preview, saving and history on Windows
 - [ ] 1.1: drafts, bulk printing, delivery list and recycle bin
 - [ ] 1.2: registration numbers, PIN and backups

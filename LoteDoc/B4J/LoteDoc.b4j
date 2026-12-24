@@ -1,0 +1,85 @@
+﻿AppType=JavaFX
+Build1=Default,mz.lotedoc.desktop
+File1=ic_definicoes.png
+File10=MainPage.bjl
+File2=ic_historico.png
+File3=ic_inicio.png
+File4=ic_lixo.png
+File5=ic_lote.png
+File6=ic_menu.png
+File7=ic_modelos.png
+File8=ic_rascunhos.png
+File9=lotedoc.png
+FileGroup1=New Group
+FileGroup10=New Group
+FileGroup2=New Group
+FileGroup3=New Group
+FileGroup4=New Group
+FileGroup5=New Group
+FileGroup6=New Group
+FileGroup7=New Group
+FileGroup8=New Group
+FileGroup9=New Group
+Group=Default Group
+Library1=jcore
+Library2=jfx
+Library3=b4xpages
+Library4=jsql
+Module1=|relative|..\B4XMainPage
+Module2=|relative|..\BaseDados
+Module3=|relative|..\Tema
+Module4=|relative|..\UIKit
+NumberOfFiles=10
+NumberOfLibraries=4
+NumberOfModules=4
+Version=10.7
+@EndOfDesignText@
+#Region Project Attributes 
+	#MainFormWidth: 1280
+	#MainFormHeight: 800
+#End Region
+
+'Controlador do SQLite, incluído na instalação do B4J
+#AdditionalJar: sqlite-jdbc-3.7.2
+
+Sub Process_Globals
+	Private fx As JFX
+	Private MainForm As Form
+End Sub
+
+Sub AppStart (Form1 As Form, Args() As String)
+	MainForm = Form1
+	MainForm.Title = "LoteDoc"
+	MainForm.Icon = fx.LoadImage(File.DirAssets, "lotedoc.png")
+	MainForm.Show
+	Dim PagesManager As B4XPagesManager
+	PagesManager.Initialize(MainForm)
+End Sub
+
+'Return true to allow the OS default exceptions handler to handle the uncaught exception.
+Sub Application_Error (Error As Exception, StackTrace As String) As Boolean
+	Return True
+End Sub
+
+'Template version: B4J-1.1
+#Region Delegates
+Sub MainForm_FocusChanged (HasFocus As Boolean)
+	B4XPages.Delegate.MainForm_FocusChanged(HasFocus)
+End Sub
+
+Sub MainForm_Resize (Width As Double, Height As Double)
+	B4XPages.Delegate.MainForm_Resize(Width, Height)
+End Sub
+
+Sub MainForm_Closed
+	B4XPages.Delegate.MainForm_Closed
+End Sub
+
+Sub MainForm_CloseRequest (EventData As Event)
+	B4XPages.Delegate.MainForm_CloseRequest(EventData)
+End Sub
+
+Public Sub MainForm_IconifiedChanged (Iconified As Boolean)
+	B4XPages.Delegate.MainForm_IconifiedChanged(Iconified)
+End Sub
+#End Region

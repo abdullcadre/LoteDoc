@@ -1,6 +1,7 @@
 # B4X build output
 **/Objects/
 **/AutoBackups/
+**/*.b4?.meta
 
 # Signing keys and secrets: never commit these
 *.keystore
