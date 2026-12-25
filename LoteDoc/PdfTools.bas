@@ -5,7 +5,7 @@ Type=Class
 Version=9.85
 @EndOfDesignText@
 'PC only: converts documents to PDF and joins several PDF files into one for printing.
-'Edge or Chrome make the PDF. PowerPoint and Word files are drawn by OfficePages, or, in the automatic mode, by LibreOffice
+'Edge or Chrome make the PDF. PowerPoint and Word files are drawn by OfficePages, or, if the user chooses the automatic mode, by LibreOffice
 'or Microsoft Office when they are installed.
 Sub Class_Globals
 	Private native As JavaObject
@@ -19,7 +19,7 @@ Public Sub Initialize (Target As Object)
 	native = Me
 	Dim pages As OfficePages
 	pages.Initialize
-	native.RunMethod("prepare", Array(pages.Maker, pages.Checker, "own" = Database.GetSetting("pdf_engine", "auto")))
+	native.RunMethod("prepare", Array(pages.Maker, pages.Checker, "own" = Database.GetSetting("pdf_engine", "own")))
 End Sub
 
 'If LoteDoc itself will draw the pages of this format.

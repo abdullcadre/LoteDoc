@@ -827,7 +827,7 @@ Private Sub Generate_All (Value As Object)
 		Dim pages As OfficePages
 		pages.Initialize
 		If pages.IsIncomplete(mBatch.TemplatePath) Then
-			page.AskConfirm(Lang.T("Something will be missing in the PDF"), Lang.T("The template has a chart, a diagram or a picture that LoteDoc cannot draw. With LibreOffice or Office installed, the PDF comes out complete."), Lang.T("Generate anyway"), Me, "Generate_All", "sure")
+			page.AskConfirm(Lang.T("Something will be missing in the PDF"), Lang.T("The template has a chart, a diagram or a picture that LoteDoc cannot draw. To have it complete, install LibreOffice or Office and choose Automatic in Settings."), Lang.T("Generate anyway"), Me, "Generate_All", "sure")
 			Return
 		End If
 	End If

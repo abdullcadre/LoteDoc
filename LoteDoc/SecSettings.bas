@@ -53,10 +53,10 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 
 	Dim engines As List
 	engines.Initialize
-	engines.Add(Array As String("auto", Lang.T("Automatic"), Theme.IC_OK))
 	engines.Add(Array As String("own", "LoteDoc", Theme.IC_OK))
-	c = DrawCard(Host, "PDF", Lang.T("Automatic uses LibreOffice or Office when they are installed. LoteDoc needs neither."), margin, 48dip + 3 * cardHeight, usable, cardHeight, 2 * itemWidth)
-	kit.AddSegments(c, page, "Set_Engine", engines, Database.GetSetting("pdf_engine", "auto"), x, y, itemWidth, 44dip)
+	engines.Add(Array As String("auto", Lang.T("Automatic"), Theme.IC_OK))
+	c = DrawCard(Host, "PDF", Lang.T("LoteDoc needs no other program. Automatic uses LibreOffice or Office, if installed."), margin, 48dip + 3 * cardHeight, usable, cardHeight, 2 * itemWidth)
+	kit.AddSegments(c, page, "Set_Engine", engines, Database.GetSetting("pdf_engine", "own"), x, y, itemWidth, 44dip)
 	#End If
 End Sub
 
