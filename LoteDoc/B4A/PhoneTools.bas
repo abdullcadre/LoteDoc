@@ -16,9 +16,10 @@ Public Sub Initialize (Target As Object)
 	native = Me
 End Sub
 
-'Opens the file chooser of Android. The chosen file is copied to Folder with its own name.
-Public Sub Pick (Folder As String)
-	native.RunMethod("pick", Array(Folder))
+'Opens the file chooser of Android, in Downloads and only with the files of this kind. The chosen file is copied to Folder with its own name.
+'Kind: any, template, excel or import (template too).
+Public Sub Pick (Folder As String, Kind As String)
+	native.RunMethod("pick", Array(Folder, Kind))
 End Sub
 
 'Returns False if there is no app for this kind of file.
@@ -66,10 +67,20 @@ private void raise(final String event, final Object... args) {
 
 private android.app.Activity activity() { return getActivityBA().activity; }
 
-public void pick(final String folder) {
+public void pick(final String folder, String kind) {
 	android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
 	i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+	java.util.List<String> types = new java.util.ArrayList<String>();
+	if (!kind.equals("excel")) for (String n : new String[] { ".pptx", ".docx", ".html" }) types.add(typeOf(n));
+	if (kind.equals("any") || kind.equals("excel")) {
+		types.add(typeOf(".xlsx"));
+		//Some apps give this type to every Excel file
+		types.add("application/vnd.ms-excel");
+	}
 	i.setType("*/*");
+	i.putExtra(android.content.Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
+	//Otherwise it opens in the recent files, which are mostly pictures
+	i.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download"));
 	waiting = new anywheresoftware.b4a.IOnActivityResult() {
 		public void ResultArrived(int result, android.content.Intent answer) {
 			final android.net.Uri uri = result == android.app.Activity.RESULT_OK && answer != null ? answer.getData() : null;

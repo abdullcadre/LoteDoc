@@ -79,7 +79,7 @@ Private Sub DrawHero (Content As B4XView, Left As Int, Top As Int, Width As Int)
 	title = Lang.T("Drop your files here")
 	#End If
 	zone.AddView(kit.CreateLabel(title, 16, Theme.TextMain, True, "CENTER", "CENTER"), 10dip, y + 50dip, zoneWidth - 20dip, 26dip)
-	zone.AddView(kit.CreateLabel(Lang.T("PowerPoint, Word or HTML, and the Excel list"), 13, Theme.TextMuted, False, "CENTER", "CENTER"), 10dip, y + 76dip, zoneWidth - 20dip, 24dip)
+	zone.AddView(kit.CreateLabel(Lang.T("PowerPoint, Word or HTML, and the Excel list"), 13, Theme.TextMuted, False, "CENTER", "CENTER"), 10dip, y + 73dip, zoneWidth - 20dip, 34dip)
 	'It looks like a button, but the whole area is clickable
 	Dim fake As B4XView = kit.CreateCard(Theme.PRIMARY, Theme.PRIMARY, 8dip)
 	fake.AddView(kit.CreateLabel(Lang.T("Choose files"), 14, Theme.WHITE, True, "CENTER", "CENTER"), 0, 0, 168dip, 44dip)

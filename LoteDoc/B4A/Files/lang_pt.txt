@@ -424,7 +424,6 @@ Your data was restored. What was here before is kept in the Data folder.=Os dado
 Restored, but some files could not be copied. What was here before is kept in the Data folder.=Reposto, mas alguns ficheiros não foram copiados. O que estava aqui antes ficou guardado na pasta Data.
 Share=Partilhar
 Save in Downloads=Guardar em Transferências
-Field=Campo
 Works without internet. Your data stays on this device.=Funciona sem internet. Os seus dados ficam neste dispositivo.
 Choose an Excel file (.xlsx).=Escolha um ficheiro Excel (.xlsx).
 Saved in Downloads, in the LoteDoc folder: {1}.=Guardado em Transferências, na pasta LoteDoc: {1}.

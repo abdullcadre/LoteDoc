@@ -334,7 +334,7 @@ End Sub
 Private Sub DrawFiles (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int, HostWidth As Int)
 	Dim w As Int = Width
 	Dim rowHeight As Int = 116dip
-	If page.IsCompact Then rowHeight = 146dip
+	If page.IsCompact Then rowHeight = 158dip
 	Dim c As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
 	Host.AddView(c, Left, Top, w, 2 * rowHeight + 1dip)
 	Dim format As String = mBatch.TemplateFormat
@@ -381,12 +381,12 @@ Private Sub DrawFileRow (Card As B4XView, Top As Int, Width As Int, Chosen As Bo
 		textLeft = 130dip
 		textWidth = Width - 144dip
 		buttonLeft = 130dip
-		buttonTop = Top + 98dip
+		buttonTop = Top + 110dip
 	End If
 	Card.AddView(tile, 18dip, Top + 14dip, tileWidth, 88dip)
 	Card.AddView(kit.CreateLabel(Title, 12, Theme.TextMuted, True, "BOTTOM", "LEFT"), textLeft, Top + 14dip, textWidth, 22dip)
 	Card.AddView(kit.CreateLabel(Name, 16, Theme.TextMain, True, "CENTER", "LEFT"), textLeft, Top + 36dip, textWidth, 42dip)
-	Card.AddView(kit.CreateLabel(Detail, 13, Theme.TextMuted, False, "TOP", "LEFT"), textLeft, Top + 78dip, textWidth, 24dip)
+	Card.AddView(kit.CreateLabel(Detail, 13, Theme.TextMuted, False, "TOP", "LEFT"), textLeft, Top + 78dip, textWidth, 32dip)
 	Dim text As String = Lang.T("Choose")
 	If Chosen Then text = Lang.T("Change")
 	If Chosen Or Action = "Template_Menu" Then
@@ -484,7 +484,8 @@ Private Sub DrawData (Host As B4XView, Left As Int, Top As Int, Width As Int, He
 	tabs.Initialize
 	tabs.Add(Array As String("people", Lang.F("Participants ({1})", mBatch.People.Size)))
 	tabs.Add(Array As String("fields", Lang.F("Fields ({1})", mBatch.Placeholders.Size)))
-	kit.AddPills(Host, Me, "Set_Tab", tabs, CurrentTab, Left, Top + 1dip, 146dip)
+	'Leaves room for the button that adds a person
+	kit.AddPills(Host, Me, "Set_Tab", tabs, CurrentTab, Left, Top + 1dip, Min(146dip, (Width - 58dip) / 2))
 	If CurrentTab = "people" And page.IsCompact Then
 		Host.AddView(kit.CreateIconButton(Me, "Add_Person", "", Theme.IC_ADD_PERSON, Theme.RowAccent, Theme.SurfaceHover, 42dip, 38dip), Left + Width - 42dip, Top, 42dip, 38dip)
 		FillPeople
@@ -611,23 +612,41 @@ End Sub
 Private Sub DrawFields (Content As B4XView, Left As Int, Width As Int) As Int
 	Dim c As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
 	Dim count As Int = mBatch.Placeholders.Size
-	Dim height As Int = 44dip + count * 44dip + 6dip
+	'On narrow screens the name of the field goes above the rest, and there are no titles
+	Dim compact As Boolean = page.IsCompact
+	Dim start As Int = 42dip
+	Dim rowStep As Int = 44dip
+	If compact Then
+		start = 8dip
+		rowStep = 78dip
+	End If
+	Dim height As Int = start + count * rowStep + 8dip
 	Content.AddView(c, Left, 0, Width, height)
 	Dim w1 As Int = Width * 0.28
 	Dim w2 As Int = Width * 0.32
 	Dim x2 As Int = 18dip + w1
 	Dim x3 As Int = x2 + w2 + 14dip
 	Dim w3 As Int = Width - x3 - 18dip
-	Dim firstTitle As String = Lang.T("The template expects")
-	If page.IsCompact Then firstTitle = Lang.T("Field")
-	c.AddView(kit.CreateLabel(firstTitle, 13, Theme.TextMuted, True, "CENTER", "LEFT"), 18dip, 6dip, w1, 32dip)
-	c.AddView(kit.CreateLabel(Lang.T("Comes from"), 13, Theme.TextMuted, True, "CENTER", "LEFT"), x2, 6dip, w2, 32dip)
-	c.AddView(kit.CreateLabel(Lang.T("Value"), 13, Theme.TextMuted, True, "CENTER", "LEFT"), x3, 6dip, w3, 32dip)
+	If compact Then
+		x2 = 18dip
+		w2 = (Width - 48dip) / 2
+		x3 = x2 + w2 + 12dip
+		w3 = w2
+	Else
+		c.AddView(kit.CreateLabel(Lang.T("The template expects"), 13, Theme.TextMuted, True, "CENTER", "LEFT"), 18dip, 6dip, w1, 32dip)
+		c.AddView(kit.CreateLabel(Lang.T("Comes from"), 13, Theme.TextMuted, True, "CENTER", "LEFT"), x2, 6dip, w2, 32dip)
+		c.AddView(kit.CreateLabel(Lang.T("Value"), 13, Theme.TextMuted, True, "CENTER", "LEFT"), x3, 6dip, w3, 32dip)
+	End If
 	For i = 0 To count - 1
 		Dim name As String = mBatch.Placeholders.Get(i)
 		Dim source As String = mBatch.SourceOf(name)
-		Dim y As Int = 42dip + i * 44dip
-		c.AddView(kit.CreateLabel(TemplateLibrary.PlaceholderLabel(name), 14, Theme.TextMain, True, "CENTER", "LEFT"), 18dip, y, w1 - 8dip, 40dip)
+		Dim y As Int = start + i * rowStep
+		If compact Then
+			c.AddView(kit.CreateLabel(TemplateLibrary.PlaceholderLabel(name), 14, Theme.TextMain, True, "CENTER", "LEFT"), 18dip, y, Width - 36dip, 26dip)
+			y = y + 28dip
+		Else
+			c.AddView(kit.CreateLabel(TemplateLibrary.PlaceholderLabel(name), 14, Theme.TextMain, True, "CENTER", "LEFT"), 18dip, y, w1 - 8dip, 40dip)
+		End If
 		Dim text As String = Lang.T("The same for everyone")
 		If source = "excel" Then text = Lang.F("Excel: {1}", mBatch.TitleOf(mBatch.ColumnOf(name)))
 		If source = "auto" Then text = Lang.T("Automatic")
@@ -840,9 +859,9 @@ Private Sub DrawOutputPhone (Host As B4XView, Left As Int, Top As Int, Width As 
 	c.AddView(kit.CreateLabel(Lang.T("Save as"), 14, Theme.TextMain, True, "CENTER", "LEFT"), 18dip, 162dip, w, 26dip)
 	Dim modes As List
 	modes.Initialize
-	modes.Add(Array As String("files", Lang.T("Separate files"), Theme.IC_FILES))
-	If OutputFormat = "pdf" Then modes.Add(Array As String("single", Lang.T("A single PDF"), "PDF"))
-	modes.Add(Array As String("zip", "ZIP", "ZIP"))
+	modes.Add(Array As String("files", Lang.T("Separate files"), "-1"))
+	If OutputFormat = "pdf" Then modes.Add(Array As String("single", Lang.T("A single PDF"), "-1"))
+	modes.Add(Array As String("zip", "ZIP", "-1"))
 	kit.AddSegments(c, Me, "Set_Mode", modes, OutputMode, 18dip, 192dip, (w - 8dip) / modes.Size, 44dip)
 	Dim total As Int = 252dip
 	lblExample = kit.CreateLabel("", 12, Theme.TextMuted, False, "TOP", "LEFT")

@@ -58,6 +58,12 @@ Public Sub CreateLabel (Text As String, Size As Float, Color As Int, Bold As Boo
 		x.Font = xui.CreateDefaultFont(Size)
 	End If
 	x.SetTextAlignment(AlignV, AlignH)
+	#If B4A
+	'On narrow screens, or with the large letters of Android, the text gets smaller instead of being cut. The last number is the unit, sp
+	Dim biggest As Int = Size
+	Dim native As JavaObject = x
+	If biggest > 9 Then native.RunMethod("setAutoSizeTextTypeUniformWithConfiguration", Array(9, biggest, 1, 2))
+	#End If
 	#If B4J
 	'So every line is centred, not only the block of text
 	If AlignH = "CENTER" Then
@@ -375,6 +381,8 @@ Public Sub AddSegments (Parent As B4XView, Target As Object, Action As String, I
 			Next
 			Dim textLeft As Int = 18dip + formats.Length * 26dip
 			p.AddView(CreateLabel(item(1), 13, color, True, "CENTER", "LEFT"), textLeft, 0, ItemWidth - textLeft - 4dip, Height - 8dip)
+		Else If icon < 0 Then
+			p.AddView(CreateLabel(item(1), 13, color, True, "CENTER", "CENTER"), 4dip, 0, ItemWidth - 8dip, Height - 8dip)
 		Else If item(1) = "" Then
 			p.AddView(CreateIcon(icon, row, 18dip), (ItemWidth - 18dip) / 2, (Height - 26dip) / 2, 18dip, 18dip)
 		Else

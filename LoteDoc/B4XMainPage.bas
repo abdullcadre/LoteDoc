@@ -819,7 +819,7 @@ Public Sub ChooseFile (Kind As String)
 	#Else
 	If SectionBatch.IsGenerating Then Return
 	PickKind = Kind
-	Phone1.Pick(TemplateLibrary.NewWorkFolder)
+	Phone1.Pick(TemplateLibrary.NewWorkFolder, PickKind)
 	#End If
 End Sub
 

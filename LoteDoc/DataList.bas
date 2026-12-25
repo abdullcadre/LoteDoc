@@ -483,6 +483,8 @@ Private Sub OneLine (Text As String, Color As Int, Strong As Boolean) As B4XView
 	If Text.Length > 26 Then kit.Tip(x, Text)
 	#Else
 	Dim jo As JavaObject = x
+	'Here the end of a long text is left out, so the letters keep their size
+	jo.RunMethod("setAutoSizeTextTypeWithDefaults", Array(0))
 	jo.RunMethod("setSingleLine", Array(True))
 	Dim cut As JavaObject
 	cut.InitializeStatic("android.text.TextUtils$TruncateAt")

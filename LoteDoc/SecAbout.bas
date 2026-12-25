@@ -56,14 +56,21 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	DrawLink(c, top + 128dip, usable, Lang.T("Report a problem"), "mailto:" & Theme.AUTHOR_EMAIL & "?subject=LoteDoc%20" & Theme.APP_VERSION, Theme.IC_MAIL, True)
 
 	Dim n As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-	content.AddView(n, margin, cardHeight + 16dip, usable, 148dip)
+	'On narrow screens the address goes to the next line, and the sentence takes two
+	Dim extra As Int = 0
+	Dim author As String = Lang.F("Developed by {1}, 2026.", Theme.AUTHOR_NAME) & " " & Theme.AUTHOR_EMAIL
+	If page.IsCompact Then
+		extra = 22dip
+		author = Lang.F("Developed by {1}, 2026.", Theme.AUTHOR_NAME) & CRLF & Theme.AUTHOR_EMAIL
+	End If
+	content.AddView(n, margin, cardHeight + 16dip, usable, 148dip + 2 * extra)
 	n.AddView(kit.CreateLabel("LoteDoc", 14, Theme.TextMain, False, "CENTER", "LEFT"), 22dip, 14dip, usable - 44dip, 24dip)
-	n.AddView(kit.CreateLabel(Lang.F("Developed by {1}, 2026.", Theme.AUTHOR_NAME) & " " & Theme.AUTHOR_EMAIL, 14, Theme.TextMuted, False, "CENTER", "LEFT"), 22dip, 38dip, usable - 44dip, 24dip)
-	n.AddView(kit.CreateLabel(Lang.T("Works without internet. Your data stays on this device."), 14, Theme.TextMuted, False, "CENTER", "LEFT"), 22dip, 62dip, usable - 44dip, 24dip)
+	n.AddView(kit.CreateLabel(author, 14, Theme.TextMuted, False, "CENTER", "LEFT"), 22dip, 38dip, usable - 44dip, 24dip + extra)
+	n.AddView(kit.CreateLabel(Lang.T("Works without internet. Your data stays on this device."), 14, Theme.TextMuted, False, "CENTER", "LEFT"), 22dip, 62dip + extra, usable - 44dip, 24dip + extra)
 	Dim icons As B4XView = kit.CreateClickable(Me, "Open_Link", "https://lucide.dev", Theme.CLEAR, Theme.SurfaceHover, Theme.CLEAR, 6dip)
-	n.AddView(icons, 14dip, 102dip, 220dip, 30dip)
+	n.AddView(icons, 14dip, 102dip + 2 * extra, 220dip, 30dip)
 	icons.AddView(kit.CreateLabel(Lang.T("Icons: Lucide (ISC)"), 14, Theme.Accent, False, "CENTER", "LEFT"), 8dip, 0, 204dip, 30dip)
-	Host.AddView(kit.CreateScroll(content, Width, 580dip), 0, 0, Width, Height)
+	Host.AddView(kit.CreateScroll(content, Width, 580dip + 2 * extra), 0, 0, Width, Height)
 End Sub
 
 'The version, and whether there is a newer one. A click on the line opens the page of the version on GitHub.
@@ -124,8 +131,17 @@ Private Sub DrawVersion
 	End Select
 	If updates.State <> "new" And updates.State <> "ready" Then line.AddView(kit.CreateIcon(Theme.IC_EXTERNAL, Theme.ROW_GREY, 20dip), width - 42dip, 21dip, 20dip, 20dip)
 	#End If
+	'Alone in the middle when there is nothing to say about updates
+	Dim versionAlign As String = "BOTTOM"
+	Dim versionTop As Int = 5dip
+	Dim versionHeight As Int = 25dip
+	If text = "" Then
+		versionAlign = "CENTER"
+		versionTop = 0
+		versionHeight = 62dip
+	End If
 	line.AddView(kit.CreateIcon(icon, row, 22dip), 32dip, 20dip, 22dip, 22dip)
-	line.AddView(kit.CreateLabel(Lang.F("Version {1}", Theme.APP_VERSION), 14, Theme.TextMain, False, "BOTTOM", "LEFT"), 81dip, 5dip, right - 89dip, 25dip)
+	line.AddView(kit.CreateLabel(Lang.F("Version {1}", Theme.APP_VERSION), 14, Theme.TextMain, False, versionAlign, "LEFT"), 81dip, versionTop, right - 89dip, versionHeight)
 	lblState = kit.CreateLabel(text, 13, Theme.TextMuted, False, "TOP", "LEFT")
 	line.AddView(lblState, 81dip, 32dip, right - 89dip, 24dip)
 End Sub

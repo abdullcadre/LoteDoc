@@ -59,14 +59,21 @@ Private Sub DrawOptions
 	pnlOptions.RemoveAllViews
 	Dim width As Int = pnlOptions.Width
 	Dim x As Int = 160dip
+	Dim fieldWidth As Int = 76dip
+	Dim gap As Int = 48dip
+	If page.IsCompact Then
+		x = 136dip
+		fieldWidth = (width - x - 24dip - 40dip) / 2
+		gap = 40dip
+	End If
 	Dim itemWidth As Int = (width - x - 32dip) / 3
 	pnlOptions.AddView(kit.CreateLabel(Lang.F("Print {1}", Lang.Documents(Wanted.Size)), 18, Theme.TextMain, True, "CENTER", "LEFT"), 24dip, 16dip, width - 48dip, 32dip)
 	Dim y As Int = 66dip
 	If Wanted.Size > 1 Then
 		pnlOptions.AddView(kit.CreateLabel(Lang.T("From the document"), 14, Theme.TextMain, True, "CENTER", "LEFT"), 24dip, y, x - 28dip, 40dip)
-		pnlOptions.AddView(kit.CreateField(Me, "First_Changed", "", FirstText, False), x, y, 76dip, 40dip)
-		pnlOptions.AddView(kit.CreateLabel(Lang.T("to"), 14, Theme.TextMuted, False, "CENTER", "CENTER"), x + 78dip, y, 44dip, 40dip)
-		pnlOptions.AddView(kit.CreateField(Me, "Last_Changed", "", LastText, False), x + 124dip, y, 76dip, 40dip)
+		pnlOptions.AddView(kit.CreateField(Me, "First_Changed", "", FirstText, False), x, y, fieldWidth, 40dip)
+		pnlOptions.AddView(kit.CreateLabel(Lang.T("to"), 14, Theme.TextMuted, False, "CENTER", "CENTER"), x + fieldWidth, y, gap, 40dip)
+		pnlOptions.AddView(kit.CreateField(Me, "Last_Changed", "", LastText, False), x + fieldWidth + gap, y, fieldWidth, 40dip)
 		y = y + 56dip
 	End If
 	pnlOptions.AddView(kit.CreateLabel(Lang.T("Copies of each"), 14, Theme.TextMain, True, "CENTER", "LEFT"), 24dip, y, x - 28dip, 40dip)
@@ -81,6 +88,13 @@ Private Sub DrawOptions
 	layouts.Add(Array As String("1", "1", Theme.IC_SQUARE))
 	layouts.Add(Array As String("2", "2", Theme.IC_FILES))
 	layouts.Add(Array As String("4", "4", Theme.IC_GRID))
+	If page.IsCompact Then
+		'No room for the pictures
+		layouts.Clear
+		For Each n As String In Array As String("1", "2", "4")
+			layouts.Add(Array As String(n, n, "-1"))
+		Next
+	End If
 	kit.AddSegments(pnlOptions, Me, "Set_Sheet", layouts, PerSheet, x, y, itemWidth, 44dip)
 	Dim bottom As Int = pnlOptions.Height - 60dip
 	pnlOptions.AddView(kit.CreateButton(page, "Close_Dialog", "", Lang.T("Cancel"), -1, "outline", 110dip, 42dip), width - 268dip, bottom, 110dip, 42dip)
