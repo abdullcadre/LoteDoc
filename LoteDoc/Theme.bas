@@ -114,6 +114,9 @@ Sub Process_Globals
 
 	'Latest version published on GitHub. The tag must be like v1.0.0
 	Public Const STORE_PAGE As String = "https://apps.microsoft.com/detail/9N2V5Q7NDNPV"
+	Public Const PLAY_PAGE As String = "https://play.google.com/store/apps/details?id=mz.lotedoc.app"
+	Public Const PRIVACY_PAGE As String = "https://abdullcadre.github.io/lotedoc/en/privacy.html"
+	Public Const PRIVACY_PAGE_PT As String = "https://abdullcadre.github.io/lotedoc/privacidade.html"
 	Public Const RELEASES_PAGE As String = "https://github.com/abdullcadre/LoteDoc/releases/latest"
 	Public Const RELEASES_FILES As String = "https://github.com/abdullcadre/LoteDoc/releases/download/"
 	Public Const EDGE_PAGE As String = "https://www.microsoft.com/edge/download"

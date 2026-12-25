@@ -326,6 +326,7 @@ Apply=Aplicar
 Click a text on the page first.=Clique primeiro num texto da página.
 The template was changed in another program. Cancel and open it again.=O modelo foi alterado noutro programa. Cancele e abra-o de novo.
 Developer's portfolio=Portfólio do programador
+Privacy policy=Política de privacidade
 Report a problem=Comunicar um problema
 Developed by {1}, 2026.=Desenvolvido por {1}, 2026.
 Icons: Lucide (ISC)=Ícones: Lucide (ISC)

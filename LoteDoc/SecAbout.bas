@@ -29,7 +29,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)
 
 	Dim c As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-	Dim cardHeight As Int = 84dip + 5 * 64dip
+	Dim cardHeight As Int = 84dip + 6 * 64dip
 	#If B4A
 	cardHeight = cardHeight - 64dip
 	#End If
@@ -53,7 +53,10 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	#End If
 	DrawLink(c, top, usable, Lang.T("Developer's portfolio"), Theme.AUTHOR_SITE, Theme.IC_EXTERNAL, False)
 	DrawLink(c, top + 64dip, usable, "LinkedIn", Theme.AUTHOR_LINKEDIN, Theme.IC_EXTERNAL, False)
-	DrawLink(c, top + 128dip, usable, Lang.T("Report a problem"), "mailto:" & Theme.AUTHOR_EMAIL & "?subject=LoteDoc%20" & Theme.APP_VERSION, Theme.IC_MAIL, True)
+	Dim privacy As String = Theme.PRIVACY_PAGE
+	If Lang.Code = "pt" Then privacy = Theme.PRIVACY_PAGE_PT
+	DrawLink(c, top + 128dip, usable, Lang.T("Privacy policy"), privacy, Theme.IC_EXTERNAL, False)
+	DrawLink(c, top + 192dip, usable, Lang.T("Report a problem"), "mailto:" & Theme.AUTHOR_EMAIL & "?subject=LoteDoc%20" & Theme.APP_VERSION, Theme.IC_MAIL, True)
 
 	Dim n As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
 	'On narrow screens the address goes to the next line, and the sentence takes two
@@ -70,7 +73,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim icons As B4XView = kit.CreateClickable(Me, "Open_Link", "https://lucide.dev", Theme.CLEAR, Theme.SurfaceHover, Theme.CLEAR, 6dip)
 	n.AddView(icons, 14dip, 102dip + 2 * extra, 220dip, 30dip)
 	icons.AddView(kit.CreateLabel(Lang.T("Icons: Lucide (ISC)"), 14, Theme.Accent, False, "CENTER", "LEFT"), 8dip, 0, 204dip, 30dip)
-	Host.AddView(kit.CreateScroll(content, Width, 580dip + 2 * extra), 0, 0, Width, Height)
+	Host.AddView(kit.CreateScroll(content, Width, 644dip + 2 * extra), 0, 0, Width, Height)
 End Sub
 
 'The version, and whether there is a newer one. A click on the line opens the page of the version on GitHub.
@@ -84,6 +87,9 @@ Private Sub DrawVersion
 	Dim right As Int = width - 53dip
 	Dim address As String = Theme.RELEASES_PAGE
 	If Database.IsStore Then address = Theme.STORE_PAGE
+	#If B4A
+	address = Theme.PLAY_PAGE
+	#End If
 	Dim line As B4XView = kit.CreateClickable(Me, "Open_Link", address, Theme.Surface, Theme.SurfaceSoft, Theme.CLEAR, 0)
 	pnlVersion.AddView(line, 0, 0, width, 62dip)
 	#If B4J
