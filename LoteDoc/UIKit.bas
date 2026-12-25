@@ -84,6 +84,10 @@ Private Sub ShowBitmap (Bitmap As B4XBitmap) As B4XView
 	iv.Initialize("")
 	Dim x As B4XView = iv
 	x.SetBitmap(Bitmap)
+	#If B4A
+	'Android would show it in its own size and cut the rest. The callers already give the view the proportions of the picture
+	iv.Gravity = Gravity.FILL
+	#End If
 	Return x
 End Sub
 
