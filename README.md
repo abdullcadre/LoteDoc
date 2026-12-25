@@ -285,6 +285,7 @@ LoteDoc/
 │   ├── B4J/LoteDoc.b4j       Windows project
 │   ├── B4J/brand-exe.ps1     After the build: icon, ZIP and single LoteDoc.exe
 │   ├── B4J/portable.cs       Source of the single LoteDoc.exe
+│   ├── B4J/installer.iss     Windows installer, made with Inno Setup
 │   ├── B4A/LoteDoc.b4a       Android project
 │   ├── B4i/                  Created by the B4XPages template, not used
 │   └── Shared Files/         Images shared by both apps
@@ -322,6 +323,8 @@ GitHub always adds *Source code* by itself; the program is only there if you att
 The first time it opens, `LoteDoc.exe` puts the program in a folder called `LoteDoc Portable` beside itself. The batches and templates stay there, so move or copy the two together. To update, use *About > Update*, which downloads the new `LoteDoc.exe`, closes LoteDoc, replaces the program and opens it again. It is also possible to open the new file in the same place by hand.
 
 The app compares its own `APP_VERSION` with the tag of the latest release, and *Update* downloads the `LoteDoc.exe` attached to it. Each new version therefore needs its own release and tag; replacing the file of an old release warns nobody. The repository must be public, because the app does not sign in. To update the ZIP version, close LoteDoc and extract the new ZIP over the same folder; the `bin/Data` folder, with the batches and templates, is kept.
+
+**Windows installer (optional).** After the build, open [`installer.iss`](LoteDoc/B4J/installer.iss) in [Inno Setup](https://jrsoftware.org/isdl.php) and choose *Build > Compile*. It creates `LoteDoc-1.0.0-setup.exe` in the folder of the version. It installs LoteDoc for the current user, without the administrator password, with shortcuts and an uninstaller that asks before deleting any data. It can be attached to the release, but `LoteDoc.exe` must be there too, because *About > Update* downloads that file.
 
 **Android (APK).** Open `LoteDoc/B4A/LoteDoc.b4a` in B4A, select *Release*, and compile with the project's signing key.
 
