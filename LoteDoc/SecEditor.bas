@@ -359,6 +359,7 @@ Private Sub DrawCanvas
 	Dim pageWidth As Int = Max(240dip, Min(width - 28dip, base * Zoom))
 	Dim pageHeight As Int = pageWidth * ratio
 	Dim left As Int = (width - pageWidth) / 2
+	If pageWidth < picture.Width * 0.4 Then picture = kit.LoadPicture(WorkFolder, "page_" & DrawnNumber & "_half.png")
 	Dim top As Int = Max(12dip, (height - pageHeight) / 2)
 	Dim total As Int = Max(height, pageHeight + 24dip)
 	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)

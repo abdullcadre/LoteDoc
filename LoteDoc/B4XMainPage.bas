@@ -441,6 +441,9 @@ Public Sub Redraw
 		Case "batch"
 			SectionBatch.Show(pnlContent, w, h)
 		Case "templates"
+			#If B4J
+			pdf.Warm(TemplateLibrary.CacheFolder)
+			#End If
 			SectionTemplates.Show(pnlContent, w, h)
 		Case "editor"
 			SectionEditor.Show(pnlContent, w, h)

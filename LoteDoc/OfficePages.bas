@@ -24,6 +24,11 @@ Public Sub IsIncomplete (Path As String) As Boolean
 	Return native.RunMethod("isIncomplete", Array(Path))
 End Sub
 
+'The same question, for PdfTools.
+Public Sub Checker As Object
+	Return native.RunMethod("checker", Null)
+End Sub
+
 #If Java
 //Gives the size of the first page, or null if the file could not be read
 public static java.util.function.BiFunction<java.util.List<String>, String, int[]> maker() {
@@ -36,6 +41,8 @@ public static java.util.function.BiFunction<java.util.List<String>, String, int[
 		}
 	};
 }
+
+public static java.util.function.Predicate<String> checker() { return path -> isIncomplete(path); }
 
 public static boolean isIncomplete(String path) {
 	try {

@@ -19,7 +19,7 @@ Public Sub Initialize (Target As Object)
 	native = Me
 	Dim pages As OfficePages
 	pages.Initialize
-	native.RunMethod("prepare", Array(pages.Maker, "own" = Database.GetSetting("pdf_engine", "auto")))
+	native.RunMethod("prepare", Array(pages.Maker, pages.Checker, "own" = Database.GetSetting("pdf_engine", "auto")))
 End Sub
 
 'If LoteDoc itself will draw the pages of this format.
@@ -58,6 +58,11 @@ Public Sub DrawPage (Id As Int, Path As String, MarkedPath As String, Format As 
 	native.RunMethod("drawPage", Array(Id, Path, MarkedPath, Format, Target, CacheFolder))
 End Sub
 
+'Opens the browser in the background, so that the first page of the editor does not wait for it.
+Public Sub Warm (CacheFolder As String)
+	native.RunMethod("warm", Array(CacheFolder))
+End Sub
+
 'If the first page can be shown on this computer.
 Public Sub CanDraw (Format As String) As Boolean
 	Return native.RunMethod("canDraw", Array(Format))
@@ -87,6 +92,12 @@ End Sub
 //Two LibreOffice processes cannot share a profile
 private static final Object OFFICE = new Object();
 private static final java.util.concurrent.ExecutorService THUMBS = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+	Thread t = new Thread(r);
+	t.setDaemon(true);
+	return t;
+});
+//The editor does not wait for the thumbnails
+private static final java.util.concurrent.ExecutorService EDITOR = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
 	Thread t = new Thread(r);
 	t.setDaemon(true);
 	return t;
@@ -132,9 +143,11 @@ public static String findBrowser() {
 
 //Draws a PowerPoint or Word file as HTML (see OfficePages)
 private static volatile java.util.function.BiFunction<java.util.List<String>, String, int[]> maker;
+private static volatile java.util.function.Predicate<String> incomplete;
 private static volatile boolean ownOnly;
 
-public static void prepare(Object pages, boolean own) {
+public static void prepare(Object pages, Object checker, boolean own) {
+	incomplete = (java.util.function.Predicate<String>) checker;
 	maker = (java.util.function.BiFunction<java.util.List<String>, String, int[]>) pages;
 	ownOnly = own;
 }
@@ -382,42 +395,260 @@ public static boolean canDraw(String format) {
 }
 
 //Picture of the first page of each file. Returns null if any of them failed.
-private static java.awt.image.BufferedImage[] firstPages(java.io.File[] files, String format, String cache, int sharp) throws Exception {
+//LibreOffice takes seconds to open, so it only draws what LoteDoc cannot.
+private static java.awt.image.BufferedImage[] firstPages(java.io.File[] files, String format, String cache, String profile, int sharp) throws Exception {
+	boolean office = !ownOnly && !format.equals("HTML") && findLibreOffice().length() > 0;
+	if (findBrowser().length() > 0 && !(office && incomplete.test(files[0].getPath()))) {
+		java.awt.image.BufferedImage[] r = browserPages(files, format, cache, profile, sharp);
+		if (r != null) return r;
+	}
+	return office ? officePages(files, cache) : null;
+}
+
+//All in one picture, one below the other, because opening the browser is what takes longer
+private static java.awt.image.BufferedImage[] browserPages(java.io.File[] files, String format, String cache, String profile, int sharp) throws Exception {
+	boolean html = format.equals("HTML");
+	java.util.List<java.io.File> pages = new java.util.ArrayList<java.io.File>();
+	java.io.File all = new java.io.File(files[0].getPath() + ".all.html"), png = new java.io.File(files[0].getPath() + ".png");
+	try {
+		int[][] size = new int[files.length][];
+		int width = 0, height = 0;
+		StringBuilder s = new StringBuilder("<!DOCTYPE html><meta charset=\"utf-8\"><style>html,body{margin:0;background:#fff}iframe{display:block;border:0}</style>");
+		for (int i = 0; i < files.length; i++) {
+			java.io.File page = html ? files[i] : new java.io.File(files[i].getPath() + ".html");
+			if (!html) pages.add(page);
+			size[i] = html ? pageSize(new String(java.nio.file.Files.readAllBytes(page.toPath()), "UTF-8")) : maker.apply(java.util.Arrays.asList(files[i].getPath()), page.getPath());
+			if (size[i] == null) return null;
+			width = Math.max(width, size[i][0]);
+			height += size[i][1];
+			s.append("<iframe scrolling=\"no\" width=\"").append(size[i][0]).append("\" height=\"").append(size[i][1]).append("\" src=\"").append(page.toPath().toUri()).append("\"></iframe>");
+		}
+		java.nio.file.Files.write(all.toPath(), s.toString().getBytes("UTF-8"));
+		png.delete();
+		java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findBrowser(), "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions",
+			"--no-default-browser-check", "--disable-sync", "--disable-background-networking", "--disable-component-update",
+			"--user-data-dir=" + new java.io.File(cache, profile).getPath(), "--hide-scrollbars", "--force-device-scale-factor=" + sharp,
+			"--window-size=" + Math.max(width, 600) + "," + Math.max(height, 600), "--screenshot=" + png.getPath()));
+		if (!windows()) c.add("--no-sandbox");
+		c.add(all.toPath().toUri().toString());
+		java.awt.image.BufferedImage picture = LIVE.draw(all.toPath().toUri().toString(), width, height, sharp, new java.io.File(cache, "browser_profile_live"));
+		if (picture == null) {
+			run(c, png);
+			if (png.length() > 0) picture = javax.imageio.ImageIO.read(png);
+		}
+		if (picture == null || picture.getWidth() < width * sharp || picture.getHeight() < height * sharp) return null;
+		java.awt.image.BufferedImage[] r = new java.awt.image.BufferedImage[files.length];
+		int y = 0;
+		for (int i = 0; i < files.length; i++) {
+			r[i] = picture.getSubimage(0, y, size[i][0] * sharp, size[i][1] * sharp);
+			y += size[i][1] * sharp;
+		}
+		return r;
+	} finally {
+		for (java.io.File f : pages) f.delete();
+		all.delete();
+		png.delete();
+	}
+}
+
+//Opens the browser before it is needed
+public static void warm(final String cache) {
+	if (findBrowser().length() > 0) EDITOR.submit(() -> LIVE.open(new java.io.File(cache, "browser_profile_live")));
+}
+
+//A browser without a window that stays open while pages are being drawn, because opening and closing it takes longer than drawing.
+//It is controlled by its own protocol (DevTools), only from this computer. If this is not possible, each page opens a browser.
+private static final Live LIVE = new Live();
+
+private static class Live {
+	private Process process;
+	private java.net.Socket socket;
+	private java.io.DataInputStream in;
+	private String session;
+	private int number, failures;
+	private long used;
+	private boolean loaded;
+
+	synchronized boolean open(java.io.File profile) {
+		used = System.currentTimeMillis();
+		if (session != null && process.isAlive()) return true;
+		if (failures >= 2) return false;
+		close();
+		try {
+			profile.mkdirs();
+			java.io.File note = new java.io.File(profile, "DevToolsActivePort");
+			if (note.length() > 0) endOld(note);
+			note.delete();
+			java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findBrowser(), "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions",
+				"--no-default-browser-check", "--disable-sync", "--disable-background-networking", "--disable-component-update", "--hide-scrollbars",
+				"--user-data-dir=" + profile.getPath(), "--remote-debugging-port=0"));
+			if (!windows()) c.add("--no-sandbox");
+			c.add("about:blank");
+			process = start(c);
+			String[] place = new String[0];
+			for (int i = 0; i < 400 && place.length < 2 && process.isAlive(); i++) {
+				Thread.sleep(25);
+				if (note.length() > 0) place = new String(java.nio.file.Files.readAllBytes(note.toPath()), "UTF-8").trim().split("\\s+");
+			}
+			if (place.length < 2) throw new java.io.IOException("The browser did not answer");
+			connect(Integer.parseInt(place[0]), place[1]);
+			String target = value(ask("Target.createTarget", "{\"url\":\"about:blank\"}"), "targetId");
+			String s = value(ask("Target.attachToTarget", "{\"targetId\":\"" + target + "\",\"flatten\":true}"), "sessionId");
+			session = s;
+			ask("Page.enable", "{}");
+			watch();
+			return true;
+		} catch (Exception e) {
+			e.printStackTrace();
+			failures++;
+			close();
+			return false;
+		}
+	}
+
+	synchronized java.awt.image.BufferedImage draw(String url, int width, int height, int sharp, java.io.File profile) {
+		if (!open(profile)) return null;
+		try {
+			ask("Emulation.setDeviceMetricsOverride", "{\"width\":" + width + ",\"height\":" + height + ",\"deviceScaleFactor\":" + sharp + ",\"mobile\":false}");
+			loaded = false;
+			ask("Page.navigate", "{\"url\":\"" + url.replace("\"", "%22") + "\"}");
+			while (!loaded) loaded = read().contains("\"Page.loadEventFired\"");
+			String r = ask("Page.captureScreenshot", "{\"format\":\"png\"}");
+			failures = 0;
+			used = System.currentTimeMillis();
+			return javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(value(r, "data"))));
+		} catch (Exception e) {
+			e.printStackTrace();
+			failures++;
+			close();
+			return null;
+		}
+	}
+
+	//One that stayed open because LoteDoc was ended by force
+	private void endOld(java.io.File note) {
+		try {
+			String[] place = new String(java.nio.file.Files.readAllBytes(note.toPath()), "UTF-8").trim().split("\\s+");
+			connect(Integer.parseInt(place[0]), place[1]);
+			ask("Browser.close", "{}");
+			Thread.sleep(700);
+		} catch (Exception e) {
+			//It was already closed
+		}
+		close();
+	}
+
+	synchronized void close() {
+		session = null;
+		try { if (socket != null) socket.close(); } catch (java.io.IOException e) { }
+		socket = null;
+		if (process != null) {
+			process.descendants().forEach(c -> c.destroyForcibly());
+			process.destroyForcibly();
+		}
+		process = null;
+	}
+
+	//Closes after three minutes without work, and with LoteDoc
+	private boolean watched;
+	private void watch() {
+		if (watched) return;
+		watched = true;
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			Process p = process;
+			if (p == null) return;
+			p.descendants().forEach(c -> c.destroyForcibly());
+			p.destroyForcibly();
+		}));
+		Thread t = new Thread(() -> {
+			while (true) {
+				try { Thread.sleep(20000); } catch (InterruptedException e) { return; }
+				synchronized (this) {
+					if (process != null && System.currentTimeMillis() - used > 180000) close();
+				}
+			}
+		});
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static String value(String json, String name) throws java.io.IOException {
+		int i = json.indexOf("\"" + name + "\":\"");
+		if (i < 0) throw new java.io.IOException(json.substring(0, Math.min(300, json.length())));
+		i += name.length() + 4;
+		return json.substring(i, json.indexOf('"', i));
+	}
+
+	private String ask(String method, String values) throws Exception {
+		int id = ++number;
+		send("{\"id\":" + id + (session == null ? "" : ",\"sessionId\":\"" + session + "\"") + ",\"method\":\"" + method + "\",\"params\":" + values + "}");
+		while (true) {
+			String r = read();
+			if (r.contains("\"Page.loadEventFired\"")) loaded = true;
+			if (r.startsWith("{\"id\":" + id + ",")) return r;
+		}
+	}
+
+	//The few parts of the WebSocket protocol that are needed here
+	private void connect(int port, String path) throws Exception {
+		socket = new java.net.Socket();
+		socket.connect(new java.net.InetSocketAddress("127.0.0.1", port), 3000);
+		socket.setSoTimeout(20000);
+		socket.setTcpNoDelay(true);
+		in = new java.io.DataInputStream(new java.io.BufferedInputStream(socket.getInputStream(), 65536));
+		byte[] key = new byte[16];
+		new java.util.Random().nextBytes(key);
+		socket.getOutputStream().write(("GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: "
+			+ java.util.Base64.getEncoder().encodeToString(key) + "\r\nSec-WebSocket-Version: 13\r\n\r\n").getBytes("ISO-8859-1"));
+		StringBuilder s = new StringBuilder();
+		while (s.indexOf("\r\n\r\n") < 0) s.append((char) in.readUnsignedByte());
+		if (!s.toString().startsWith("HTTP/1.1 101")) throw new java.io.IOException(s.toString());
+	}
+
+	private void send(String text) throws Exception { send(1, text.getBytes("UTF-8")); }
+
+	private void send(int kind, byte[] b) throws Exception {
+		java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+		o.write(0x80 | kind);
+		if (b.length < 126) o.write(0x80 | b.length);
+		else { o.write(0x80 | 126); o.write(b.length >> 8); o.write(b.length); }
+		//The protocol asks for a mask; zeros leave the text as it is
+		o.write(new byte[4]);
+		o.write(b);
+		socket.getOutputStream().write(o.toByteArray());
+	}
+
+	private String read() throws Exception {
+		java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+		while (true) {
+			int first = in.readUnsignedByte(), n = in.readUnsignedByte() & 127, kind = first & 15;
+			long size = n == 126 ? in.readUnsignedShort() : n == 127 ? in.readLong() : n;
+			byte[] b = new byte[(int) size];
+			in.readFully(b);
+			if (kind == 8) throw new java.io.IOException("The browser closed");
+			if (kind == 9) send(10, b);
+			if (kind > 2) continue;
+			o.write(b);
+			if ((first & 128) != 0) return o.toString("UTF-8");
+		}
+	}
+}
+
+private static java.awt.image.BufferedImage[] officePages(java.io.File[] files, String cache) throws Exception {
 	java.io.File[] png = new java.io.File[files.length];
 	for (int i = 0; i < files.length; i++) {
 		png[i] = new java.io.File(files[i].getParentFile(), files[i].getName().replaceAll("\\.\\w+$", ".png"));
 		png[i].delete();
 	}
-	int w = 0, h = 0;
-	boolean html = format.equals("HTML");
-	if (html || ownOnly || findLibreOffice().length() == 0) {
-		if (findBrowser().length() == 0) return null;
-		for (int i = 0; i < files.length; i++) {
-			java.io.File page = html ? files[i] : new java.io.File(files[i].getPath() + ".html");
-			int[] size = html ? pageSize(new String(java.nio.file.Files.readAllBytes(page.toPath()), "UTF-8")) : maker.apply(java.util.Arrays.asList(files[i].getPath()), page.getPath());
-			if (size == null) return null;
-			w = size[0] * sharp;
-			h = size[1] * sharp;
-			java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findBrowser(), "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions",
-				"--user-data-dir=" + new java.io.File(cache, "browser_profile_thumb").getPath(), "--hide-scrollbars", "--force-device-scale-factor=" + sharp,
-				"--window-size=" + Math.max(size[0], 600) + "," + Math.max(size[1], 600), "--screenshot=" + png[i].getPath()));
-			if (!windows()) c.add("--no-sandbox");
-			c.add(page.toPath().toUri().toString());
-			run(c, png[i]);
-			if (!html) page.delete();
-		}
-	} else {
-		java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findLibreOffice(), "-env:UserInstallation=" + new java.io.File(cache, "office_profile").toPath().toUri(),
-			"--headless", "--norestore", "--convert-to", "png", "--outdir", files[0].getParent()));
-		for (java.io.File f : files) c.add(f.getPath());
-		synchronized (OFFICE) { run(c, png[files.length - 1]); }
-	}
+	java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findLibreOffice(), "-env:UserInstallation=" + new java.io.File(cache, "office_profile").toPath().toUri(),
+		"--headless", "--norestore", "--convert-to", "png", "--outdir", files[0].getParent()));
+	for (java.io.File f : files) c.add(f.getPath());
+	synchronized (OFFICE) { run(c, png[files.length - 1]); }
 	java.awt.image.BufferedImage[] r = new java.awt.image.BufferedImage[files.length];
 	for (int i = 0; i < files.length; i++) {
 		if (png[i].length() == 0) return null;
 		r[i] = javax.imageio.ImageIO.read(png[i]);
 		if (r[i] == null) return null;
-		if (w > 0) r[i] = r[i].getSubimage(0, 0, Math.min(w, r[i].getWidth()), Math.min(h, r[i].getHeight()));
 	}
 	return r;
 }
@@ -426,21 +657,66 @@ private static volatile int lastPage;
 
 public void drawPage(final int id, final String path, final String marked, final String format, final String target, final String cache) {
 	lastPage = id;
-	THUMBS.submit(() -> {
+	EDITOR.submit(() -> {
 		if (id != lastPage) return;
 		String boxes = "";
 		try {
-			java.awt.image.BufferedImage[] i = firstPages(new java.io.File[] { new java.io.File(path), new java.io.File(marked) }, format, cache, 2);
-			if (i != null) {
-				boxes = findBoxes(i[0], i[1]);
-				javax.imageio.ImageIO.write(i[0], "png", new java.io.File(target));
+			//Pages already drawn are kept, by the content of the file
+			java.io.File folder = new java.io.File(cache, "pages");
+			folder.mkdirs();
+			String key = keyOf(new java.io.File(path)) + (ownOnly ? "o" : "a");
+			java.io.File picture = new java.io.File(folder, key + ".png"), places = new java.io.File(folder, key + ".txt");
+			//An HTML file may use pictures that are beside it, and these can change
+			boolean alone = !format.equals("HTML") || !new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)), "UTF-8").matches("(?is).*(\\bsrc\\s*=\\s*[\"']?|url\\(\\s*[\"']?)(?!data:|[\"']).*");
+			if (alone && places.length() > 0 && picture.length() > 0) {
+				boxes = new String(java.nio.file.Files.readAllBytes(places.toPath()), "UTF-8");
+				places.setLastModified(System.currentTimeMillis());
+			} else {
+				java.awt.image.BufferedImage[] i = firstPages(new java.io.File[] { new java.io.File(path), new java.io.File(marked) }, format, cache, "browser_profile_editor", 2);
+				if (i != null) {
+					boxes = findBoxes(i[0], i[1]);
+					javax.imageio.ImageIO.write(i[0], "png", picture);
+					java.nio.file.Files.write(places.toPath(), boxes.getBytes("UTF-8"));
+				}
 			}
+			if (boxes.length() > 0) {
+				java.nio.file.Files.copy(picture.toPath(), new java.io.File(target).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				half(picture, new java.io.File(target.replace(".png", "_half.png")));
+			}
+			keepNewest(folder, 60);
 		} catch (Throwable e) {
 			e.printStackTrace();
 			boxes = "";
 		}
 		raise("pdf_page", id, boxes);
 	});
+}
+
+//For small windows. Reducing the big one on the screen would lose thin lines.
+private static void half(java.io.File picture, java.io.File target) throws Exception {
+	java.awt.image.BufferedImage i = javax.imageio.ImageIO.read(picture);
+	java.awt.image.BufferedImage o = new java.awt.image.BufferedImage(i.getWidth() / 2, i.getHeight() / 2, java.awt.image.BufferedImage.TYPE_INT_RGB);
+	java.awt.Graphics2D g = o.createGraphics();
+	g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+	g.drawImage(i, 0, 0, o.getWidth(), o.getHeight(), java.awt.Color.WHITE, null);
+	g.dispose();
+	javax.imageio.ImageIO.write(o, "png", target);
+}
+
+private static String keyOf(java.io.File f) throws Exception {
+	StringBuilder s = new StringBuilder();
+	for (byte b : java.security.MessageDigest.getInstance("SHA-1").digest(java.nio.file.Files.readAllBytes(f.toPath()))) s.append(String.format("%02x", b));
+	return s.toString();
+}
+
+private static void keepNewest(java.io.File folder, int count) {
+	java.io.File[] f = folder.listFiles((d, n) -> n.endsWith(".txt"));
+	if (f == null || f.length <= count) return;
+	java.util.Arrays.sort(f, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+	for (int i = count; i < f.length; i++) {
+		new java.io.File(f[i].getPath().replace(".txt", ".png")).delete();
+		f[i].delete();
+	}
 }
 
 //Position of the text a colour belongs to (see Engine.markOf), or -1.
@@ -494,7 +770,7 @@ private static boolean makeThumbnail(java.io.File file, String format, java.io.F
 	folder.mkdirs();
 	java.io.File copy = new java.io.File(folder, "page." + format.toLowerCase());
 	java.nio.file.Files.copy(file.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-	java.awt.image.BufferedImage[] pages = firstPages(new java.io.File[] { copy }, format, cache, 1);
+	java.awt.image.BufferedImage[] pages = firstPages(new java.io.File[] { copy }, format, cache, "browser_profile_thumb", 1);
 	if (pages == null) return false;
 	java.awt.image.BufferedImage i = pages[0];
 	//Halving step by step keeps the small text clean

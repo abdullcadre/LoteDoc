@@ -13,7 +13,7 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.10.0.**
+> **Project status: in development, version 0.10.1.**
 > Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. **[Download LoteDoc.exe for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.exe)** and open it. There is nothing to install: LoteDoc makes the PDF files by itself, with the Microsoft Edge that comes with Windows. LibreOffice and Microsoft Office are optional.
 
 ![Home screen](docs/images/home.png)
@@ -249,7 +249,7 @@ The interface colours are set in `Theme.bas`.
 
 LoteDoc draws text, shapes, pictures, tables, lists, columns of tabs, headers, footers and page numbers. It does not draw charts, SmartArt diagrams or EMF and WMF pictures. When a template has one of these, it warns before generating. A font that is not installed on the computer is replaced by another, as in any program.
 
-The visual editor and the thumbnails are drawn in the same way. If the page cannot be drawn, the editor opens in *List*.
+The visual editor and the thumbnails are drawn by LoteDoc even in *Automatic*, because LibreOffice takes longer to open; LibreOffice only draws the templates that LoteDoc cannot. While you work on templates, an Edge without a window stays open in the background, so each change appears quickly. It closes after three minutes without use, or with LoteDoc. Pages already drawn are kept in `Data`, so a template opens at once the second time. If the page cannot be drawn, the editor opens in *List*.
 
 ## Repository structure
 
@@ -347,6 +347,7 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] Check for new versions (0.9.0)
 - [x] Update from inside the app (0.9.3)
 - [x] PDF from PowerPoint and Word without LibreOffice (0.10.0)
+- [x] Faster template editor (0.10.1)
 - [ ] 1.0: repeated names and PNG images on Windows
 - [ ] 1.1: delivery list and more printing options
 - [ ] 1.2: PIN and backups
