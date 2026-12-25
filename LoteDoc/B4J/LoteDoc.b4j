@@ -89,6 +89,9 @@ Module23=|relative|..\TemplateLibrary
 Module24=|relative|..\Theme
 Module25=|relative|..\UIKit
 Module26=|relative|..\UpdateCheck
+Module27=|relative|..\BackupTool
+Module28=|relative|..\DeliveryList
+Module29=|relative|..\PinLock
 Module3=|relative|..\Database
 Module4=|relative|..\DataList
 Module5=|relative|..\DesktopWindow
@@ -98,7 +101,7 @@ Module8=|relative|..\Lang
 Module9=|relative|..\OfficePages
 NumberOfFiles=32
 NumberOfLibraries=5
-NumberOfModules=26
+NumberOfModules=29
 Version=10.7
 @EndOfDesignText@
 #Region Project Attributes 

@@ -77,7 +77,7 @@ Private Sub ShowBitmap (Bitmap As B4XBitmap) As B4XView
 	Return x
 End Sub
 
-'Coloured icon of the format: PPTX, DOCX, HTML, XLSX, PDF or ZIP.
+'Coloured icon of the format: PPTX, DOCX, HTML, XLSX, PDF, ZIP or PNG.
 Public Sub CreateFormatIcon (Format As String, Side As Int) As B4XView
 	Dim column As Int = 3
 	Select Format
@@ -91,6 +91,8 @@ Public Sub CreateFormatIcon (Format As String, Side As Int) As B4XView
 			column = 6
 		Case "ZIP"
 			column = 7
+		Case "PNG"
+			column = 8
 	End Select
 	Return CreateIcon(column, Theme.ROW_COLOR, Side)
 End Sub

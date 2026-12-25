@@ -271,6 +271,44 @@ Public Sub RemovePerson (Index As Int)
 	People.RemoveAt(Index)
 End Sub
 
+'Heading with the names of the people; empty if there is none.
+Private Sub NameHeading As String
+	Dim column As String = ColumnOf("nome")
+	If column = "" And Headings.IndexOf("nome") >= 0 Then column = "nome"
+	Return column
+End Sub
+
+'People whose name appears more than once, as a Map with their positions. Capitals and accents do not count.
+Public Sub RepeatedPeople As Map
+	Return FindRepeated(False, False)
+End Sub
+
+'Ticked people whose name is already in another ticked person above.
+Public Sub RepeatedTicked As Map
+	Return FindRepeated(True, True)
+End Sub
+
+Private Sub FindRepeated (OnlyTicked As Boolean, WithoutFirst As Boolean) As Map
+	Dim result As Map
+	result.Initialize
+	Dim column As String = NameHeading
+	If column = "" Then Return result
+	Dim firsts As Map
+	firsts.Initialize
+	For i = 0 To People.Size - 1
+		Dim name As String = mEngine.Normalize(PersonData(i).GetDefault(column, ""))
+		If name <> "" And (OnlyTicked = False Or IsSelected(i)) Then
+			If firsts.ContainsKey(name) Then
+				If WithoutFirst = False Then result.Put(firsts.Get(name), True)
+				result.Put("" & i, True)
+			Else
+				firsts.Put(name, "" & i)
+			End If
+		End If
+	Next
+	Return result
+End Sub
+
 Private Sub SelectComplete
 	For i = 0 To People.Size - 1
 		SelectPerson(i, ProblemOf(i) = "")
@@ -522,7 +560,7 @@ End Sub
 #Region Generation
 '1. StartGeneration. 2. GenerateOne for each position up to TotalToGenerate - 1.
 '3. If the format needs PDF, convert WorkFiles. 4. For a single PDF, join WorkPdfs in SinglePdf. 5. FinishGeneration.
-'Format: pdf, original or both.
+'Format: pdf, original, both or png.
 Public Sub StartGeneration (Format As String)
 	mFormat = Format
 	Chosen.Clear
@@ -601,7 +639,7 @@ End Sub
 
 'Gives the files their names, saves them and adds the batch to the history.
 'Mode: files (a folder), zip, or single (one PDF with everything).
-'Returns how many could not be converted to PDF; those stay in the format of the template.
+'Returns how many could not be converted; those stay in the format of the template.
 Public Sub FinishGeneration (Mode As String) As Int
 	Dim base As String = TemplateLibrary.DocumentsFolder
 	Dim oldFormat As String = DateTime.DateFormat
@@ -630,17 +668,33 @@ Public Sub FinishGeneration (Mode As String) As Int
 		Dim r As Map = Results.Get(i)
 		Dim plain As String = r.Get("plain")
 		Dim fileName As String = r.Get("name") & Extension
-		Dim hasPdf As Boolean = (mFormat <> "original" And File.Exists(WorkFolder, plain & ".pdf"))
-		If mFormat <> "original" And hasPdf = False Then failed = failed + 1
-		If mFormat = "original" Or mFormat = "both" Or hasPdf = False Then File.Copy(WorkFolder, plain & Extension, target, fileName)
+		Dim hasPdf As Boolean = ((mFormat = "pdf" Or mFormat = "both") And File.Exists(WorkFolder, plain & ".pdf"))
+		Dim hasPicture As Boolean = (mFormat = "png" And File.Exists(WorkFolder, plain & ".png"))
+		Dim converted As Boolean = (hasPdf Or hasPicture)
+		If mFormat <> "original" And converted = False Then failed = failed + 1
+		If mFormat = "original" Or mFormat = "both" Or converted = False Then File.Copy(WorkFolder, plain & Extension, target, fileName)
 		If hasPdf And Mode = "single" Then
 			fileName = single
 		Else If hasPdf Then
 			fileName = r.Get("name") & ".pdf"
 			File.Copy(WorkFolder, plain & ".pdf", target, fileName)
 		End If
+		If hasPicture Then
+			fileName = r.Get("name") & ".png"
+			File.Copy(WorkFolder, plain & ".png", target, fileName)
+		End If
 		r.Put("file_name", fileName)
 		If fileName <> single Then ResultPaths.Add(File.Combine(target, fileName))
+		If hasPicture Then
+			'The other pages of the same document
+			Dim n As Int = 2
+			Do While File.Exists(WorkFolder, plain & "_p" & n & ".png")
+				Dim more As String = r.Get("name") & "_p" & n & ".png"
+				File.Copy(WorkFolder, plain & "_p" & n & ".png", target, more)
+				ResultPaths.Add(File.Combine(target, more))
+				n = n + 1
+			Loop
+		End If
 	Next
 	CurrentOutput = target
 	If Mode = "single" Then CurrentOutput = File.Combine(base, single)

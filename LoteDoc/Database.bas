@@ -275,6 +275,100 @@ Public Sub DeleteBatch (Id As Int)
 End Sub
 #End Region
 
+#Region Delivery list and backup
+'Id of the batch saved in that folder, ZIP or PDF; 0 if there is none.
+Public Sub FindBatch (OutputPath As String) As Int
+	Dim result As Int = 0
+	Dim rs As ResultSet = db.ExecQuery2("SELECT id FROM batches WHERE status <> 'draft' AND folder = ? ORDER BY id DESC", Array As String(OutputPath))
+	If rs.NextRow Then result = rs.GetInt("id")
+	rs.Close
+	Return result
+End Sub
+
+'List of Map with number and data (JSON), in the order of the documents.
+Public Sub ListPeople (BatchId As Int) As List
+	Dim result As List
+	result.Initialize
+	Dim rs As ResultSet = db.ExecQuery("SELECT IFNULL(number, '') AS number, data FROM participants WHERE batch_id = " & BatchId & " ORDER BY position")
+	Do While rs.NextRow
+		Dim m As Map
+		m.Initialize
+		m.Put("number", rs.GetString("number"))
+		m.Put("data", rs.GetString("data"))
+		result.Add(m)
+	Loop
+	rs.Close
+	Return result
+End Sub
+
+'All the generated batches, also hidden and deleted ones: list of Map with id and folder.
+Public Sub ListOutputs As List
+	Return ReadBatches("status <> 'draft' ORDER BY id")
+End Sub
+
+Public Sub SetOutput (Id As Int, OutputPath As String)
+	db.ExecNonQuery2("UPDATE batches SET folder = ? WHERE id = ?", Array(OutputPath, Id))
+End Sub
+
+#If B4J
+'Copy of the database file. It is closed for a moment, so the copy is always complete.
+Public Sub CopyTo (TargetFolder As String)
+	db.Close
+	Try
+		File.Copy(Folder, DB_NAME, TargetFolder, DB_NAME)
+	Catch
+		Log(LastException)
+	End Try
+	db.InitializeSQLite(Folder, DB_NAME, True)
+End Sub
+
+'Whether a database can be used by this version: "ok", "newer" or "bad".
+Public Sub CheckCopy (SourceFolder As String) As String
+	Dim result As String = "bad"
+	Dim other As SQL
+	Try
+		other.InitializeSQLite(SourceFolder, DB_NAME, False)
+		Dim version As Int = other.ExecQuerySingleResult("PRAGMA user_version")
+		Dim templates As Int = other.ExecQuerySingleResult("SELECT COUNT(*) FROM templates")
+		If version > SCHEMA_VERSION Then
+			result = "newer"
+		Else If version > 0 And templates >= 0 Then
+			result = "ok"
+		End If
+		other.Close
+	Catch
+		Log(LastException)
+	End Try
+	Return result
+End Sub
+
+'Puts another database in place of this one. The settings of this computer in Kept stay.
+Public Sub Replace (SourceFolder As String, Kept() As String)
+	Dim values As Map
+	values.Initialize
+	For i = 0 To Kept.Length - 1
+		values.Put(Kept(i), GetSetting(Kept(i), ""))
+	Next
+	db.Close
+	Try
+		File.Copy(SourceFolder, DB_NAME, Folder, DB_NAME)
+	Catch
+		Log(LastException)
+	End Try
+	db.InitializeSQLite(Folder, DB_NAME, True)
+	UpdateSchema
+	For i = 0 To Kept.Length - 1
+		Dim value As String = values.Get(Kept(i))
+		If value = "" Then
+			db.ExecNonQuery2("DELETE FROM settings WHERE key = ?", Array(Kept(i)))
+		Else
+			SaveSetting(Kept(i), value)
+		End If
+	Next
+End Sub
+#End If
+#End Region
+
 Public Sub SetHidden (Id As Int, Hidden As Boolean)
 	Dim value As Int = 0
 	If Hidden Then value = 1

@@ -118,7 +118,31 @@ Public Sub LongDate (When As Long) As String
 	Return native.RunMethod("longDate", Array(When))
 End Sub
 
+'Secret kept instead of a PIN: it is not possible to read the PIN from it.
+Public Sub HashSecret (Text As String, Salt As String) As String
+	Return native.RunMethod("hashSecret", Array(Text, Salt))
+End Sub
+
+'Random letters and digits, without those that look alike.
+Public Sub RandomText (Length As Int) As String
+	Return native.RunMethod("randomText", Array(Length))
+End Sub
+
 #If Java
+public static String hashSecret(String text, String salt) throws Exception {
+	javax.crypto.spec.PBEKeySpec k = new javax.crypto.spec.PBEKeySpec(text.toCharArray(), salt.getBytes("UTF-8"), 120000, 256);
+	byte[] b = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(k).getEncoded();
+	return new java.math.BigInteger(1, b).toString(16);
+}
+
+public static String randomText(int length) {
+	String from = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+	java.security.SecureRandom r = new java.security.SecureRandom();
+	StringBuilder s = new StringBuilder();
+	for (int i = 0; i < length; i++) s.append(from.charAt(r.nextInt(from.length())));
+	return s.toString();
+}
+
 //---- JSON with one level: returns key, value, key, value...
 public static String[] fromJson(String json) {
 	java.util.ArrayList<String> out = new java.util.ArrayList<String>();

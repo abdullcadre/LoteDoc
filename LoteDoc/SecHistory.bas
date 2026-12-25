@@ -92,6 +92,7 @@ Private Sub List_Button (Value As Object)
 	menu.Add(kit.MenuItem("Open_Folder", id, Lang.T("Open folder"), Theme.IC_FOLDER))
 	menu.Add(kit.MenuItem("Copy_Path", id, Lang.T("Copy the folder path"), Theme.IC_COPY))
 	menu.Add(kit.MenuItem("Print_Batch", id, Lang.T("Print all"), Theme.IC_PRINT))
+	menu.Add(kit.MenuItem("Delivery_List", id, Lang.T("Delivery list"), Theme.IC_CHECKLIST))
 	#End If
 	menu.Add(kit.MenuItem("Same_Template", id, Lang.T("New batch with this template"), Theme.IC_PLUS))
 	If hidden = 1 Then
@@ -119,6 +120,15 @@ End Sub
 
 Private Sub Print_Batch (Id As Object)
 	page.PrintPaths(DocumentStore.PathsOf(Id, SavedAtOf(Id)))
+End Sub
+
+Private Sub Delivery_List (Id As Object)
+	Dim savedAt As String = SavedAtOf(Id)
+	If DocumentStore.Exists(savedAt) Then
+		page.MakeDeliveryList(Id, savedAt)
+	Else
+		page.ShowToast(Lang.T("The files are no longer in the folder."))
+	End If
 End Sub
 
 Private Sub Same_Template (Id As Object)

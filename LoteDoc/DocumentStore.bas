@@ -53,14 +53,34 @@ Public Sub PathsOf (Id As Int, SavedAt As String) As List
 	'Batches made before 0.5.0 have no names in the database
 	If names.Size = 0 And IsFile(SavedAt) = False Then names = File.ListFiles(folder)
 	For i = 0 To names.Size - 1
-		If File.Exists(folder, names.Get(i)) Then result.Add(File.Combine(folder, names.Get(i)))
+		Dim name As String = names.Get(i)
+		If File.Exists(folder, name) Then result.Add(File.Combine(folder, name))
+		If name.EndsWith(".png") Then
+			'Pictures have one file for each page
+			Dim n As Int = 2
+			Do While File.Exists(folder, PageName(name, n))
+				result.Add(File.Combine(folder, PageName(name, n)))
+				n = n + 1
+			Loop
+		End If
 	Next
 	Return result
+End Sub
+
+Private Sub PageName (Name As String, Number As Int) As String
+	Return Name.SubString2(0, Name.LastIndexOf(".")) & "_p" & Number & ".png"
+End Sub
+
+'Where the delivery list of a batch is saved: with the documents, or beside the ZIP or the single PDF.
+Public Sub ListPath (SavedAt As String) As String
+	If IsFile(SavedAt) Then Return SavedAt.SubString2(0, SavedAt.LastIndexOf(".")) & " - Lista de entrega.pdf"
+	Return File.Combine(SavedAt, "Lista de entrega.pdf")
 End Sub
 
 'Deletes the documents of a batch for good: only the files LoteDoc created, and the folder if it ends up empty.
 Public Sub DeleteDocuments (Id As Int, SavedAt As String)
 	If Exists(SavedAt) = False Then Return
+	If File.Exists(ListPath(SavedAt), "") Then File.Delete(ListPath(SavedAt), "")
 	If IsFile(SavedAt) Then
 		File.Delete(SavedAt, "")
 		Return
@@ -70,10 +90,15 @@ Public Sub DeleteDocuments (Id As Int, SavedAt As String)
 		Dim name As String = names.Get(i)
 		Dim base As String = name.SubString2(0, name.LastIndexOf("."))
 		'With "PDF and PowerPoint" there are two files with the same name
-		Dim endings() As String = Array As String(".pdf", ".pptx", ".docx", ".html", ".htm")
+		Dim endings() As String = Array As String(".pdf", ".pptx", ".docx", ".html", ".htm", ".png")
 		For e = 0 To endings.Length - 1
 			If File.Exists(SavedAt, base & endings(e)) Then File.Delete(SavedAt, base & endings(e))
 		Next
+		Dim n As Int = 2
+		Do While File.Exists(SavedAt, base & "_p" & n & ".png")
+			File.Delete(SavedAt, base & "_p" & n & ".png")
+			n = n + 1
+		Loop
 	Next
 	If names.Size > 0 Then
 		Dim rest As List = File.ListFiles(SavedAt)

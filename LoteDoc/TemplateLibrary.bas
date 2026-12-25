@@ -124,6 +124,8 @@ Public Sub FormatOf (FileName As String) As String
 		result = "PDF"
 	Else If lower.EndsWith(".zip") Then
 		result = "ZIP"
+	Else If lower.EndsWith(".png") Then
+		result = "PNG"
 	End If
 	Return result
 End Sub

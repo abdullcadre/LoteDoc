@@ -43,6 +43,15 @@ Public Sub CloseWindow
 	native.RunMethod("closeWindow", Null)
 End Sub
 
+'Field that hides what is typed. The page receives Secret_Enter("") when Enter is pressed.
+Public Sub CreateSecretField As Object
+	Return native.RunMethod("secretField", Null)
+End Sub
+
+Private Sub Secret_Enter
+	CallSub2(mPage, "Secret_Enter", "")
+End Sub
+
 Private Sub Window_Closing
 	CallSub2(mPage, "Ask_Close", "")
 End Sub
@@ -65,6 +74,13 @@ private int edge;
 private boolean closing;
 private javafx.scene.robot.Robot robot;
 private double startX, startY, startW, startH, mouseX, mouseY;
+
+public Object secretField() {
+	javafx.scene.control.PasswordField f = new javafx.scene.control.PasswordField();
+	f.setOnAction(e -> ba.raiseEventFromUI(this, "secret_enter"));
+	return f;
+}
+
 private static final double EDGE = 6, RADIUS = 28, MIN_W = 980, MIN_H = 640;
 
 public void setup(Object form) {

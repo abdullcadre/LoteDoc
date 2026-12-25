@@ -43,7 +43,23 @@ Public Sub Cancel
 End Sub
 
 Public Sub Join (Paths As List, Target As String)
-	native.RunMethod("join", Array(Paths, Target))
+	JoinSheets(Paths, Target, 1, 1)
+End Sub
+
+'Copies of each document, and 1, 2 or 4 pages in each A4 sheet.
+Public Sub JoinSheets (Paths As List, Target As String, Copies As Int, PerSheet As Int)
+	native.RunMethod("join", Array(Paths, Target, Copies, PerSheet))
+End Sub
+
+'Every file gives a .png with the same name beside it, and _p2.png, _p3.png... if it has more pages.
+'Uses the events of Convert.
+Public Sub Pictures (Paths As List, Format As String, CacheFolder As String)
+	native.RunMethod("pictures", Array(Paths, Format, CacheFolder))
+End Sub
+
+'Writes an HTML page with a picture made by Pictures, in its real size, to print it with the other documents.
+Public Sub WrapPicture (FileName As String, Target As String)
+	native.RunMethod("wrapPicture", Array(FileName, Target))
 End Sub
 
 'Makes a small picture of the first page, one template at a time. The event gives -Id if it was not possible.
@@ -207,6 +223,77 @@ public void convert(final java.util.List<?> paths, final String format, final St
 	});
 	t.setDaemon(true);
 	t.start();
+}
+
+//One picture for each page
+public void pictures(final java.util.List<?> paths, final String format, final String cache) {
+	final java.util.List<java.io.File> files = new java.util.ArrayList<java.io.File>();
+	for (Object p : paths) files.add(new java.io.File(String.valueOf(p)));
+	cancelled = false;
+	Thread t = new Thread(() -> {
+		int done = 0;
+		for (java.io.File f : files) {
+			if (cancelled) break;
+			try {
+				if (picturesOf(f, format, cache)) done++;
+			} catch (Exception e) {
+				e.printStackTrace();
+			}
+			raise("pdf_progress", done);
+		}
+		raise("pdf_finished", done);
+	});
+	t.setDaemon(true);
+	t.start();
+}
+
+private static final int PICTURE_SCALE = 2;
+
+private static boolean picturesOf(java.io.File file, String format, String cache) throws Exception {
+	String base = file.getPath().replaceAll("\\.\\w+$", "");
+	boolean html = format.equals("HTML");
+	java.io.File page = html ? file : new java.io.File(file.getPath() + ".html");
+	try {
+		int[] size = html ? pageSize(new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8")) : maker.apply(java.util.Arrays.asList(file.getPath()), page.getPath());
+		if (size == null) return false;
+		java.util.List<byte[]> png = LIVE.pages(page.toPath().toUri().toString(), size[0], size[1], html, new java.io.File(cache, "browser_profile_live"));
+		if (png == null) {
+			//Without the open browser there is only the first page
+			java.awt.image.BufferedImage[] one = browserPages(new java.io.File[] { file }, format, cache, "browser_profile_thumb", PICTURE_SCALE);
+			if (one == null) return false;
+			java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+			javax.imageio.ImageIO.write(one[0], "png", o);
+			png = java.util.Arrays.asList(o.toByteArray());
+		}
+		for (int i = png.size() - 1; i >= 0; i--) java.nio.file.Files.write(java.nio.file.Paths.get(base + (i == 0 ? "" : "_p" + (i + 1)) + ".png"), withSize(png.get(i)));
+		return true;
+	} finally {
+		if (!html) page.delete();
+	}
+}
+
+//Writes in the PNG how many pixels make a metre, so that it prints in the size of the page.
+private static byte[] withSize(byte[] png) throws java.io.IOException {
+	int perMetre = (int) Math.round(96 * PICTURE_SCALE / 0.0254);
+	java.nio.ByteBuffer chunk = java.nio.ByteBuffer.allocate(21);
+	chunk.putInt(9).put("pHYs".getBytes("ISO-8859-1")).putInt(perMetre).putInt(perMetre).put((byte) 1);
+	java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+	crc.update(chunk.array(), 4, 13);
+	chunk.putInt((int) crc.getValue());
+	//8 bytes of signature and 25 of the first block
+	java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+	o.write(png, 0, 33);
+	o.write(chunk.array());
+	o.write(png, 33, png.length - 33);
+	return o.toByteArray();
+}
+
+public static void wrapPicture(String picture, String target) throws Exception {
+	java.awt.image.BufferedImage i = javax.imageio.ImageIO.read(new java.io.File(picture));
+	double w = i.getWidth() / (96.0 * PICTURE_SCALE) * 25.4, h = i.getHeight() / (96.0 * PICTURE_SCALE) * 25.4;
+	String html = String.format(java.util.Locale.ROOT, "<!DOCTYPE html><meta charset=\"utf-8\"><style>@page{size:%.2fmm %.2fmm;margin:0}body{margin:0}img{display:block;width:%.2fmm;height:%.2fmm}</style><img src=\"%s\">",
+		w, h, w, h - 0.3, new java.io.File(picture).toPath().toUri());
+	java.nio.file.Files.write(java.nio.file.Paths.get(target), html.getBytes("UTF-8"));
 }
 
 public void cancel() {
@@ -536,6 +623,36 @@ private static class Live {
 			//It was already closed
 		}
 		close();
+	}
+
+	//PNG of each page. Html: one long page, cut by the height of the paper; otherwise the pages made by OfficePages.
+	synchronized java.util.List<byte[]> pages(String url, int width, int height, boolean html, java.io.File profile) {
+		if (!open(profile)) return null;
+		try {
+			ask("Emulation.setDeviceMetricsOverride", "{\"width\":" + width + ",\"height\":" + height + ",\"deviceScaleFactor\":" + PICTURE_SCALE + ",\"mobile\":false}");
+			ask("Emulation.setEmulatedMedia", "{\"media\":\"print\"}");
+			loaded = false;
+			ask("Page.navigate", "{\"url\":\"" + url.replace("\"", "%22") + "\"}");
+			while (!loaded) loaded = read().contains("\"Page.loadEventFired\"");
+			String find = html ? "Array.from({length:Math.max(1,Math.ceil((document.documentElement.scrollHeight-4)/" + height + "))},function(x,i){return '0 '+i*" + height + "+' " + width + " " + height + "'}).join(',')"
+				: "Array.from(document.querySelectorAll('.page')).map(function(p){var r=p.getBoundingClientRect();return Math.round(r.left+scrollX)+' '+Math.round(r.top+scrollY)+' '+Math.floor(r.width+.1)+' '+Math.floor(r.height+.1)}).join(',')";
+			String places = value(ask("Runtime.evaluate", "{\"returnByValue\":true,\"expression\":\"" + find + "\"}"), "value");
+			java.util.List<byte[]> r = new java.util.ArrayList<byte[]>();
+			for (String place : places.split(",")) {
+				String[] v = place.split(" ");
+				r.add(java.util.Base64.getDecoder().decode(value(ask("Page.captureScreenshot", "{\"format\":\"png\",\"captureBeyondViewport\":true,\"clip\":{\"x\":" + v[0] + ",\"y\":" + v[1]
+					+ ",\"width\":" + v[2] + ",\"height\":" + v[3] + ",\"scale\":1}}"), "data")));
+			}
+			ask("Emulation.setEmulatedMedia", "{\"media\":\"\"}");
+			failures = 0;
+			used = System.currentTimeMillis();
+			return r;
+		} catch (Exception e) {
+			e.printStackTrace();
+			failures++;
+			close();
+			return null;
+		}
 	}
 
 	synchronized void close() {
@@ -959,6 +1076,9 @@ private static class Joiner {
 	final java.util.Map<String, Integer> same = new java.util.HashMap<String, Integer>();
 	final StringBuilder kids = new StringBuilder();
 	int pages, seen, from = 0, to = Integer.MAX_VALUE;
+	//With more than 1, each page becomes a part of an A4 sheet
+	int perSheet = 1;
+	final java.util.List<double[]> parts = new java.util.ArrayList<double[]>();
 	Pdf pdf;
 	java.util.Map<Integer, Integer> numbers;
 	java.util.ArrayDeque<Integer> pending;
@@ -989,12 +1109,68 @@ private static class Joiner {
 		if (seen < from || seen >= to) { seen++; return; }
 		seen++;
 		d.putAll(in);
+		if (perSheet > 1) {
+			part(d);
+			if (parts.size() == perSheet) sheet();
+			return;
+		}
 		for (String k : new String[] { "Parent", "StructParents", "Annots", "B", "Tabs" }) d.remove(k);
 		StringBuilder b = new StringBuilder("<<");
 		for (java.util.Map.Entry<String, String> e : d.entrySet()) b.append("/").append(e.getKey()).append(" ").append(rewrite(e.getValue())).append("\n");
 		objects.add(bytes(b.append("/Parent 2 0 R>>").toString(), null));
 		kids.append(objects.size()).append(" 0 R ");
 		pages++;
+	}
+
+	//The page as a drawing that can be placed in another page
+	void part(java.util.Map<String, String> d) throws Exception {
+		String[] b = pdf.value(d.containsKey("CropBox") ? d.get("CropBox") : d.get("MediaBox")).replaceAll("[\\[\\]]", " ").trim().split("\\s+");
+		double x0 = Double.parseDouble(b[0]), y0 = Double.parseDouble(b[1]), x1 = Double.parseDouble(b[2]), y1 = Double.parseDouble(b[3]);
+		String contents = d.get("Contents"), filter = "";
+		if (contents != null && contents.endsWith("R") && pdf.text.containsKey(ref(contents)) && pdf.text.get(ref(contents)).startsWith("[")) contents = pdf.text.get(ref(contents));
+		java.util.List<Integer> from = new java.util.ArrayList<Integer>();
+		java.util.regex.Matcher m = REF.matcher(contents == null ? "" : contents);
+		while (m.find()) from.add(Integer.parseInt(m.group(1)));
+		java.io.ByteArrayOutputStream data = new java.io.ByteArrayOutputStream();
+		for (int n : from) {
+			java.util.Map<String, String> s = dict(pdf.text.get(n));
+			String f = pdf.value(s.get("Filter"));
+			if (from.size() == 1 && f != null) {
+				filter = "/Filter " + f + (s.containsKey("DecodeParms") ? "/DecodeParms " + rewrite(s.get("DecodeParms")) : "");
+				data.write(pdf.stream.get(n));
+			} else {
+				if (f != null && !f.replaceAll("[\\[\\]\\s]", "").equals("/FlateDecode") || s.containsKey("DecodeParms")) throw new java.io.IOException("Unknown page");
+				data.write(f == null ? pdf.stream.get(n) : inflate(pdf.stream.get(n)));
+				data.write('\n');
+			}
+		}
+		String form = String.format(java.util.Locale.ROOT, "<</Type/XObject/Subtype/Form/BBox[%.4f %.4f %.4f %.4f]/Resources %s%s%s>>", x0, y0, x1, y1,
+			d.containsKey("Resources") ? rewrite(d.get("Resources")) : "<<>>", d.containsKey("Group") ? "/Group " + rewrite(d.get("Group")) : "", filter);
+		objects.add(bytes(form, data.toByteArray()));
+		parts.add(new double[] { objects.size(), x0, y0, x1 - x0, y1 - y0 });
+	}
+
+	//A4 sheet, upright or lying, whichever leaves the pages bigger. They are never enlarged.
+	void sheet() throws Exception {
+		if (parts.isEmpty()) return;
+		double pw = parts.get(0)[3], ph = parts.get(0)[4];
+		double tall = Math.min(1, Math.min(595.28 / (perSheet / 2) / pw, 420.945 / ph)), wide = Math.min(1, Math.min(420.945 / pw, 595.28 / (perSheet / 2) / ph));
+		boolean lying = wide > tall + 0.001;
+		double w = lying ? 841.89 : 595.28, h = lying ? 595.28 : 841.89;
+		int columns = perSheet == 4 || lying ? 2 : 1, rows = perSheet / columns;
+		StringBuilder draw = new StringBuilder(), names = new StringBuilder();
+		for (int i = 0; i < parts.size(); i++) {
+			double[] p = parts.get(i);
+			double cw = w / columns, ch = h / rows, s = Math.min(1, Math.min(cw / p[3], ch / p[4]));
+			double x = cw * (i % columns) + (cw - p[3] * s) / 2 - p[1] * s, y = h - ch * (i / columns + 1) + (ch - p[4] * s) / 2 - p[2] * s;
+			draw.append(String.format(java.util.Locale.ROOT, "q %.5f 0 0 %.5f %.4f %.4f cm /P%d Do Q\n", s, s, x, y, i));
+			names.append("/P").append(i).append(" ").append((int) p[0]).append(" 0 R");
+		}
+		objects.add(bytes("<<>>", draw.toString().getBytes("ISO-8859-1")));
+		objects.add(String.format(java.util.Locale.ROOT, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 %.2f %.2f]/Resources<</XObject<<%s>>>>/Contents %d 0 R>>", w, h, names, objects.size()).getBytes("ISO-8859-1"));
+		kids.append(objects.size()).append(" 0 R ");
+		pages++;
+		parts.clear();
 	}
 
 	//Changes the object numbers, leaving texts alone.
@@ -1091,19 +1267,24 @@ private static class Joiner {
 	}
 }
 
-public static void joinNow(java.util.List<?> paths, String target) throws Exception {
+public static void joinNow(java.util.List<?> paths, String target, int copies, int perSheet) throws Exception {
 	Joiner j = new Joiner();
-	for (Object p : paths) j.add(new Pdf(java.nio.file.Files.readAllBytes(new java.io.File(String.valueOf(p)).toPath())));
+	j.perSheet = perSheet;
+	for (Object p : paths) {
+		Pdf pdf = new Pdf(java.nio.file.Files.readAllBytes(new java.io.File(String.valueOf(p)).toPath()));
+		for (int i = 0; i < copies; i++) j.add(pdf);
+	}
+	j.sheet();
 	j.save(target);
 }
 
 //Joins in the background. Event: pdf_joined(path), empty if it failed.
-public void join(final java.util.List<?> paths, final String target) {
+public void join(final java.util.List<?> paths, final String target, final int copies, final int perSheet) {
 	final java.util.List<Object> copy = new java.util.ArrayList<Object>(paths);
 	Thread t = new Thread(() -> {
 		String result = target;
 		try {
-			joinNow(copy, target);
+			joinNow(copy, target, copies, perSheet);
 		} catch (Exception e) {
 			e.printStackTrace();
 			result = "";

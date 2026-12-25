@@ -13,8 +13,8 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.10.2.**
-> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. **[Download LoteDoc.exe for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.exe)** and open it. There is nothing to install: LoteDoc makes the PDF files by itself, with the Microsoft Edge that comes with Windows. LibreOffice and Microsoft Office are optional.
+> **Project status: version 1.0.0 for Windows. The Android app is planned.**
+> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PNG, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. All the data can be copied to another computer. **[Download LoteDoc.exe for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.exe)** and open it. There is nothing to install: LoteDoc makes the PDF files by itself, with the Microsoft Edge that comes with Windows. LibreOffice and Microsoft Office are optional.
 
 ![Home screen](docs/images/home.png)
 
@@ -57,7 +57,7 @@ flowchart LR
 
 1. **Files.** Choose a template and the Excel list. Placeholders such as `{{nome}}` mark where the data goes.
 2. **Data.** Compare what the template expects with the columns in the Excel file, and choose another column where they differ. Correct, add, remove, tick or untick participants.
-3. **Output.** Choose PDF, the template's own format or both; separate files, one PDF or a ZIP; and how the files are named.
+3. **Output.** Choose PDF, the template's own format, both or PNG pictures; separate files, one PDF or a ZIP; and how the files are named.
 4. **Documents.** See everything that was created, open any file or print them all.
 
 You can move freely between the steps that are already filled in.
@@ -82,17 +82,23 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 **2. Data.** Each field shows where its value comes from. Anything missing from the Excel file, such as the institution or who signs, is typed once for everyone and remembered.
 
+People whose name appears more than once are marked, and LoteDoc asks before giving them two documents. Capitals and accents do not count.
+
 ![Step 2, participants](docs/images/step-2-participants.png)
 
 ![Step 2, fields](docs/images/step-2-data.png)
 
-**3. Output.** *One PDF* puts everyone in the same file, one after the other.
+**3. Output.** *A single PDF* puts everyone in the same file, one after the other. *PNG* makes a picture of each page, at 192 pixels per inch.
 
 ![Step 3, format, destination and file names](docs/images/step-3-output.png)
 
-**4. Documents.** *Print all* joins the documents in one PDF and opens it, ready for Ctrl+P.
+**4. Documents.** Open any document, print them, or make the delivery list: a PDF with the names, the registration numbers and space for signatures, saved with the documents.
 
 ![Step 4, list of documents](docs/images/step-4-documents.png)
+
+**Printing.** Choose which documents, how many copies and how many pages in each A4 sheet. LoteDoc joins them in one PDF and opens it, ready for Ctrl+P. Small pages, such as badges, keep their real size.
+
+![Printing options](docs/images/print-options.png)
 
 **Drafts.** *Save draft* keeps the template, the list, the corrections, the ticks and the output options. Continue later from the same step. Once the documents are generated, the batch moves to the history.
 
@@ -110,9 +116,15 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 ![Search without results](docs/images/empty-state.png)
 
-**Settings.** Language, theme, folder and who makes the PDF files.
+**Settings.** Language, theme, folder, who makes the PDF files, PIN and copy of the data.
 
 ![Settings](docs/images/settings.png)
+
+**PIN.** Optional. LoteDoc asks for it when it opens. When you set it, a recovery code appears once; write it down, because it is the only way in if you forget the PIN. The PIN keeps other people out of the app, but the files in the `Data` folder are not encrypted.
+
+![Screen that asks for the PIN](docs/images/lock.png)
+
+**Copy of your data.** *Save copy* puts the templates, drafts, history and settings in one ZIP file, and the generated documents too if you want. *Restore* brings them back on this or another computer. Before replacing anything, it keeps what was there in the `Data` folder. The PIN and the documents folder of the computer do not change.
 
 **Dark theme.**
 
@@ -139,20 +151,21 @@ The last column shows whether a feature already works, or the version it is plan
 | Excel import | Reads the list and matches its columns to the template | Working |
 | Data checks | Flags missing values and placeholders without data | Working |
 | Editing the list | Correct, add, remove, tick and untick people | Working |
-| Repeated names | Warns when the same person appears twice | 1.0 |
+| Repeated names | Marks names that appear more than once and asks before continuing | Working |
 | PDF output | One PDF per person, without LibreOffice or Microsoft Office, opened in the PDF viewer of the computer | Working |
 | Save options | PDF, editable file or both; separate files, one PDF or a ZIP | Working |
-| Images | Save as PNG | 1.0 |
+| Images | PNG picture of each page | Working |
 | File naming | Built from any field, for example name, course and number | Working |
 | History | Open, print, hide or delete past batches, and open their folder | Working |
 | Drafts | Save unfinished work and continue later | Working |
-| Print all | Joins the documents in one PDF for printing | Working |
+| Print all | Joins the documents in one PDF for printing, with copies and 1, 2 or 4 pages in each sheet | Working |
 | Updates | *About* says whether there is a newer version. *Update* downloads and installs it; a click on the version opens its page | Working |
 | Confirmation | Asks before closing, deleting or losing work | Working |
-| Delivery list | A printed list of names with space for signatures | 1.1 |
+| Delivery list | A list of names with space for signatures, in PDF | Working |
 | Recycle bin | Recover deleted templates, batches and drafts | Working |
 | Registration numbers | Automatic numbering of issued documents, such as `2026-001` | Working |
-| PIN and backups | Protects and preserves local data | 1.2 |
+| PIN | Asked when the app opens, with a recovery code | Working |
+| Copy of the data | Saves everything in one file and restores it | Working |
 
 ## Included templates
 
@@ -276,7 +289,10 @@ LoteDoc/
 │   ├── Engine.bas            Reads Excel, fills and edits PPTX, DOCX and HTML
 │   ├── PdfTools.bas          Windows only: converts to PDF, joins PDF files and draws pages
 │   ├── OfficePages.bas       Windows only: draws the pages of PPTX and DOCX files, for the PDF
-│   ├── PrintJob.bas          Joins documents in one PDF for printing
+│   ├── PrintJob.bas          Printing options; joins documents in one PDF
+│   ├── DeliveryList.bas      List of people with space for signatures
+│   ├── PinLock.bas           PIN: set, ask and recover
+│   ├── BackupTool.bas        Windows only: saves and restores a copy of the data
 │   ├── DocumentStore.bas     Finds and deletes the documents of a batch
 │   ├── Database.bas          SQLite access and database schema
 │   ├── TemplateLibrary.bas   Template files: included and imported
@@ -352,9 +368,9 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] PDF from PowerPoint and Word without LibreOffice (0.10.0)
 - [x] Faster template editor (0.10.1)
 - [x] LoteDoc makes the PDF by default (0.10.2)
-- [ ] 1.0: repeated names and PNG images on Windows
-- [ ] 1.1: delivery list and more printing options
-- [ ] 1.2: PIN and backups
+- [x] Repeated names and PNG images (1.0.0)
+- [x] Delivery list and printing options (1.0.0)
+- [x] PIN and copy of the data (1.0.0)
 - [x] Portable Windows EXE (0.9.2)
 - [ ] Android APK
 - [ ] Google Play release

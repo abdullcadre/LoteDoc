@@ -33,10 +33,15 @@ Sub Class_Globals
 	Private SectionTrash As SecTrash
 	Private SectionDrafts As SecDrafts
 	Private Printer As PrintJob
+	Private Lists As DeliveryList
+	Private Pin As PinLock
+	Private Locked As Boolean
+	Private pnlLock As B4XView
 	Private ThumbPlaces As Map
 	Private ThumbAsked As Map
 	#If B4J
 	Private pdf As PdfTools
+	Private Backup As BackupTool
 	#End If
 	Private mEngine As Engine
 	Private mBatch As Batch
@@ -85,10 +90,14 @@ Private Sub B4XPage_Created (Root1 As B4XView)
 	SectionTrash.Initialize(kit, Me)
 	SectionDrafts.Initialize(kit, Me)
 	Printer.Initialize(kit, Me)
+	Lists.Initialize(kit, Me)
+	Pin.Initialize(kit, Me)
+	Locked = Pin.IsSet
 	ThumbPlaces.Initialize
 	ThumbAsked.Initialize
 	#If B4J
 	pdf.Initialize(Me)
+	Backup.Initialize(Me)
 	#End If
 	SectionDocuments.Initialize(kit, Me)
 	SectionTemplates.Initialize(kit, Me, cards)
@@ -134,6 +143,9 @@ Private Sub CreateFrame
 	pnlDrop = kit.CreatePanel(0xF2DE3A1F)
 	Root.AddView(pnlDrop, 0, 0, 100dip, 100dip)
 	pnlDrop.Visible = False
+	pnlLock = kit.CreatePanel(Theme.Background)
+	Root.AddView(pnlLock, 0, TITLE_HEIGHT, 100dip, 100dip)
+	pnlLock.Visible = False
 	Arrange(Root.Width, Root.Height)
 End Sub
 
@@ -216,6 +228,7 @@ Private Sub Arrange (Width As Int, Height As Int)
 	pnlSide.SetLayoutAnimated(0, 0, TITLE_HEIGHT, SIDE_WIDTH, Height - TITLE_HEIGHT)
 	pnlDrop.SetLayoutAnimated(0, 0, 0, Width, Height)
 	PlaceDialog(Width, Height)
+	pnlLock.SetLayoutAnimated(0, 0, TITLE_HEIGHT, Width, Height - TITLE_HEIGHT)
 	kit.CloseMenu
 	pnlContent.SetLayoutAnimated(0, left, TITLE_HEIGHT + CONTENT_TOP, contentWidth, Height - TITLE_HEIGHT - CONTENT_TOP)
 	Dim toastWidth As Int = Min(520dip, contentWidth - 40dip)
@@ -433,6 +446,13 @@ Public Sub Redraw
 	kit.CloseMenu
 	ThumbPlaces.Clear
 	pnlContent.RemoveAllViews
+	If Locked Then
+		'Nothing is drawn behind, so nothing can be reached with the keyboard
+		pnlSide.Visible = False
+		pnlLock.Visible = True
+		Pin.DrawLock(pnlLock)
+		Return
+	End If
 	Dim w As Int = pnlContent.Width
 	Dim h As Int = pnlContent.Height
 	Select CurrentSection
@@ -464,6 +484,50 @@ Public Sub Redraw
 	pnlContent.RequestFocus
 End Sub
 
+'Called by PinLock after the right PIN.
+Public Sub Unlock
+	Locked = False
+	pnlLock.RemoveAllViews
+	pnlLock.Visible = False
+	CurrentSection = "home"
+	Arrange(Root.Width, Root.Height)
+End Sub
+
+Public Sub CreateSecretField As B4XView
+	Dim x As B4XView
+	#If B4J
+	x = Window.CreateSecretField
+	#Else
+	Dim field As EditText
+	field.Initialize("Secret")
+	field.SingleLine = True
+	field.PasswordMode = True
+	x = field
+	#End If
+	x.Font = xui.CreateDefaultFont(16)
+	x.TextColor = Theme.TextMain
+	x.SetColorAndBorder(Theme.SurfaceSoft, 1dip, Theme.Line, 8dip)
+	Return x
+End Sub
+
+Private Sub Secret_Enter (Value As Object)
+	Pin.Enter_Pressed
+End Sub
+
+#If B4A
+Private Sub Secret_EnterPressed
+	Pin.Enter_Pressed
+End Sub
+#End If
+
+Public Sub HasPin As Boolean
+	Return Pin.IsSet
+End Sub
+
+Private Sub Ask_Pin (Mode As Object)
+	Pin.Ask(Mode)
+End Sub
+
 Public Sub IsShowing (Key As String) As Boolean
 	Return CurrentSection = Key
 End Sub
@@ -478,6 +542,16 @@ Public Sub OpenDocuments (Id As Int)
 	Else
 		ShowToast(Lang.T("The files are no longer in the folder."))
 	End If
+End Sub
+
+Public Sub MakeDeliveryList (BatchId As Int, SavedAt As String)
+	#If B4J
+	If BatchId = 0 Then
+		ShowToast(Lang.T("This batch has no list of people."))
+	Else
+		Lists.Create(BatchId, SavedAt)
+	End If
+	#End If
 End Sub
 
 Public Sub PrintPaths (Paths As List)
@@ -593,7 +667,7 @@ End Sub
 'Accepts any chosen or dropped file and decides what to do with it.
 Private Sub ReceiveFile (Folder As String, FileName As String) As Boolean
 	Dim format As String = TemplateLibrary.FormatOf(FileName)
-	If format = "" Or format = "PDF" Or format = "ZIP" Then Return False
+	If format = "" Or format = "PDF" Or format = "ZIP" Or format = "PNG" Then Return False
 	SectionBatch.Restart
 	If format = "XLSX" Then
 		mBatch.SetExcel(Folder, FileName)
@@ -605,6 +679,7 @@ End Sub
 
 #If B4J
 Private Sub Drag_State (Inside As Boolean)
+	If Locked Then Return
 	pnlDrop.Visible = Inside
 	If Inside = False Then Return
 	pnlDrop.RemoveAllViews
@@ -616,7 +691,7 @@ End Sub
 
 Private Sub Drag_Files (Paths As String)
 	pnlDrop.Visible = False
-	If SectionBatch.IsGenerating Then Return
+	If Locked Or Backup.IsBusy Or SectionBatch.IsGenerating Then Return
 	If CurrentSection = "editor" And SectionEditor.HasChanges Then
 		ShowToast(Lang.T("Save or cancel your changes first."))
 		Return
@@ -654,6 +729,11 @@ End Sub
 #If B4J
 'Always asks, and says what would be lost.
 Private Sub Ask_Close (Value As Object)
+	If Backup.IsBusy Then Return
+	If Locked Then
+		Window.CloseWindow
+		Return
+	End If
 	AskToLeave(Lang.T("Close LoteDoc?"), Lang.T("Everything is saved."), Lang.T("Close"), "close")
 End Sub
 
@@ -738,6 +818,68 @@ Private Sub Choose_Folder (Value As Object)
 	Database.SaveSetting("documents_folder", path)
 	Redraw
 End Sub
+
+#Region Backup
+Private Sub Ask_Backup (Value As Object)
+	AskConfirmOption(Lang.T("Save a copy of your data"), Lang.T("One file with the templates, drafts, history and settings. Keep it on another disk or a flash drive."), Lang.T("Choose where"), Lang.T("Include the generated documents"), True, Me, "Save_Backup", "")
+End Sub
+
+Private Sub Save_Backup (Value As Object, WithDocuments As Boolean)
+	Dim oldFormat As String = DateTime.DateFormat
+	DateTime.DateFormat = "yyyy-MM-dd"
+	Dim name As String = "LoteDoc " & DateTime.Date(DateTime.Now) & ".zip"
+	DateTime.DateFormat = oldFormat
+	Dim chooser As FileChooser
+	chooser.Initialize
+	chooser.Title = Lang.T("Save a copy of your data")
+	chooser.InitialFileName = name
+	chooser.SetExtensionFilter("ZIP", Array As String("*.zip"))
+	Dim path As String = chooser.ShowSave(B4XPages.GetNativeParent(Me))
+	If path = "" Then Return
+	If path.ToLowerCase.EndsWith(".zip") = False Then path = path & ".zip"
+	Backup.Save(path, WithDocuments)
+End Sub
+
+Private Sub Choose_Backup (Value As Object)
+	If SectionBatch.IsGenerating Then
+		ShowToast(Lang.T("Wait until the documents are generated."))
+		Return
+	End If
+	Dim chooser As FileChooser
+	chooser.Initialize
+	chooser.Title = Lang.T("Choose the copy to restore")
+	chooser.SetExtensionFilter("ZIP", Array As String("*.zip"))
+	Dim path As String = chooser.ShowOpen(B4XPages.GetNativeParent(Me))
+	If path = "" Then Return
+	AskConfirm(Lang.T("Restore this copy?"), Lang.F("{1} takes the place of the templates, drafts, history and settings that are here. What is here now is kept in the Data folder.", File.GetName(path)), Lang.T("Restore"), Me, "Restore_Backup", path)
+End Sub
+
+Private Sub Restore_Backup (Path As Object)
+	Backup.Restore(Path)
+End Sub
+
+'Box without buttons, for work that cannot be interrupted.
+Public Sub ShowWorking (Text As String)
+	Dim w As Int = DialogWidth(380dip)
+	Dim box As B4XView = OpenDialog(w, 110dip)
+	box.AddView(kit.CreateIcon(Theme.IC_BACKUP, Theme.RowAccent, 26dip), 26dip, 42dip, 26dip, 26dip)
+	box.AddView(kit.CreateLabel(Text, 15, Theme.TextMain, True, "CENTER", "LEFT"), 68dip, 0, w - 88dip, 110dip)
+End Sub
+
+'After restoring: everything starts again with the new data.
+Public Sub DataReplaced
+	CloseDialog
+	Lang.SetLanguage(Database.GetSetting("language", "pt"))
+	Theme.Apply(Database.GetSetting("theme", "light") = "dark")
+	TemplateLibrary.InstallIncluded
+	pdf.Initialize(Me)
+	ThumbAsked.Initialize
+	SectionBatch.Restart
+	mBatch.Clear
+	CurrentSection = "home"
+	CreateFrame
+End Sub
+#End Region
 #End If
 #End Region
 

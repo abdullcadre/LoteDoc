@@ -55,10 +55,11 @@ Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height 
 	table.SetItems(items)
 	Dim used As Int = 0
 	#If B4J
-	used = 318dip
+	used = 368dip
 	Dim openText As String = Lang.T("Open folder")
 	If Location.ToLowerCase.EndsWith(".zip") Then openText = Lang.T("Open ZIP")
 	Host.AddView(kit.Tip(kit.CreateButton(Me, "Open_Location", "", openText, Theme.IC_FOLDER, "outline", 144dip, 38dip), Location), Left + Width - 306dip, Top, 144dip, 38dip)
+	Host.AddView(kit.Tip(kit.CreateIconButton(Me, "Delivery_List", "", Theme.IC_CHECKLIST, Theme.RowText, Theme.SurfaceHover, 42dip, 38dip), Lang.T("Delivery list, to sign")), Left + Width - 354dip, Top, 42dip, 38dip)
 	Host.AddView(kit.CreateButton(Me, "Print_All", "", Lang.T("Print all"), Theme.IC_PRINT, "primary", 154dip, 38dip), Left + Width - 154dip, Top, 154dip, 38dip)
 	#End If
 	table.Draw(Host, Left, Top, Width, Height, LeftUsed, used, False)
@@ -97,6 +98,10 @@ End Sub
 
 Private Sub List_Action (Action As Object)
 	page.PrintPaths(table.PickedKeys)
+End Sub
+
+Private Sub Delivery_List (Value As Object)
+	page.MakeDeliveryList(Database.FindBatch(Location), Location)
 End Sub
 
 Private Sub Print_All (Value As Object)

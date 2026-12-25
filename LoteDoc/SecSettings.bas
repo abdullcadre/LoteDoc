@@ -4,7 +4,7 @@ ModulesStructureVersion=1
 Type=Class
 Version=9.85
 @EndOfDesignText@
-'Settings section: language, theme, documents folder and who makes the PDF.
+'Settings section: language, theme, documents folder, who makes the PDF, PIN and copies of the data.
 Sub Class_Globals
 	Private kit As UIKit
 	Private page As B4XMainPage
@@ -16,6 +16,13 @@ Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage)
 End Sub
 
 Public Sub Show (Host As B4XView, Width As Int, Height As Int)
+	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)
+	Dim total As Int = DrawCards(content, Width)
+	Host.AddView(kit.CreateScroll(content, Width, total), 0, 0, Width, Height)
+End Sub
+
+'Returns the height.
+Private Sub DrawCards (Host As B4XView, Width As Int) As Int
 	Dim margin As Int = page.ContentMargin
 	Dim usable As Int = Width - 2 * margin
 	Dim narrow As Boolean = (usable < 620dip)
@@ -57,6 +64,25 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	engines.Add(Array As String("auto", Lang.T("Automatic"), Theme.IC_OK))
 	c = DrawCard(Host, "PDF", Lang.T("LoteDoc needs no other program. Automatic uses LibreOffice or Office, if installed."), margin, 48dip + 3 * cardHeight, usable, cardHeight, 2 * itemWidth)
 	kit.AddSegments(c, page, "Set_Engine", engines, Database.GetSetting("pdf_engine", "own"), x, y, itemWidth, 44dip)
+
+	Dim pinText As String = Lang.T("Ask for a PIN when LoteDoc opens.")
+	If page.HasPin Then pinText = Lang.T("LoteDoc asks for the PIN when it opens.")
+	c = DrawCard(Host, "PIN", pinText, margin, 64dip + 4 * cardHeight, usable, cardHeight, 2 * itemWidth)
+	If page.HasPin Then
+		c.AddView(kit.CreateButton(page, "Ask_Pin", "remove", Lang.T("Remove"), -1, "outline", itemWidth, 44dip), x, y, itemWidth, 44dip)
+		c.AddView(kit.CreateButton(page, "Ask_Pin", "set", Lang.T("Change"), Theme.IC_LOCK, "soft", itemWidth, 44dip), x + itemWidth + 8dip, y, itemWidth, 44dip)
+	Else
+		Dim pinLeft As Int = x + itemWidth + 8dip
+		If narrow Then pinLeft = 20dip
+		c.AddView(kit.CreateButton(page, "Ask_Pin", "set", Lang.T("Set a PIN"), Theme.IC_LOCK, "soft", itemWidth, 44dip), pinLeft, y, itemWidth, 44dip)
+	End If
+
+	c = DrawCard(Host, Lang.T("Copy of your data"), Lang.T("Save everything in one file, or restore it on this or another computer."), margin, 80dip + 5 * cardHeight, usable, cardHeight, 2 * itemWidth)
+	c.AddView(kit.CreateButton(page, "Choose_Backup", "", Lang.T("Restore"), Theme.IC_RESTORE, "outline", itemWidth, 44dip), x, y, itemWidth, 44dip)
+	c.AddView(kit.CreateButton(page, "Ask_Backup", "", Lang.T("Save copy"), Theme.IC_BACKUP, "soft", itemWidth, 44dip), x + itemWidth + 8dip, y, itemWidth, 44dip)
+	Return 96dip + 6 * cardHeight
+	#Else
+	Return 48dip + 3 * cardHeight
 	#End If
 End Sub
 

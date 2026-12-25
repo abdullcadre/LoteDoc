@@ -6,7 +6,7 @@ Version=9.85
 @EndOfDesignText@
 'Colours, icon positions and fixed data. Change them here and the whole app follows.
 Sub Process_Globals
-	Public Const APP_VERSION As String = "0.10.2"
+	Public Const APP_VERSION As String = "1.0.0"
 
 	'Set by Apply; different in the light and dark themes
 	Public Dark As Boolean
@@ -95,6 +95,10 @@ Sub Process_Globals
 	Public Const IC_ALIGN_RIGHT As Int = 58
 	Public Const IC_ZOOM_IN As Int = 59
 	Public Const IC_ZOOM_OUT As Int = 60
+	Public Const IC_LOCK As Int = 62
+	Public Const IC_BACKUP As Int = 63
+	Public Const IC_CHECKLIST As Int = 64
+	Public Const IC_PEOPLE As Int = 65
 
 	'Row of icons.png: the colour of the icon
 	Public Const ROW_DARK As Int = 0
@@ -102,7 +106,7 @@ Sub Process_Globals
 	Public Const ROW_RED As Int = 2
 	Public Const ROW_SALMON As Int = 3
 	Public Const ROW_GREY As Int = 4
-	'This row has the coloured icons: PPTX, DOCX, HTML, XLSX, full star, red bin, PDF, ZIP
+	'This row has the coloured icons: PPTX, DOCX, HTML, XLSX, full star, red bin, PDF, ZIP, PNG
 	Public Const ROW_COLOR As Int = 5
 	Public Const COLOR_STAR As Int = 4
 	Public Const COLOR_TRASH As Int = 5

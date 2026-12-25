@@ -23,6 +23,7 @@ Sub Class_Globals
 	Private templates As SecTemplates
 	Private Draft As Map
 	Private DraftIndex As Int
+	Private AcceptedRepeats As String
 	Private Generating As Boolean
 	Private Stopping As Boolean
 	Private Phase As String
@@ -55,6 +56,7 @@ End Sub
 Public Sub Restart
 	CurrentStep = 1
 	CurrentTab = "people"
+	AcceptedRepeats = ""
 	people.ResetView
 End Sub
 
@@ -173,6 +175,15 @@ End Sub
 Private Sub Go_Step (Number As Object)
 	Dim n As Int = Number
 	If Generating Or n = CurrentStep Then Return
+	If CurrentStep < 3 And n = 3 And CanGo(n) Then
+		If CurrentStep = 1 Then
+			CurrentTab = "people"
+			CurrentStep = 2
+			page.Redraw
+		End If
+		Next_Step("")
+		Return
+	End If
 	If CanGo(n) Then
 		CurrentStep = n
 		page.Redraw
@@ -201,7 +212,7 @@ Private Sub ObstacleOf (Number As Int) As String
 			If problem = "" Then problem = mBatch.ObstaclePeople
 		Case 3
 			If OutputFormat <> "original" And CanMakePdf = False Then
-				problem = Lang.T("PDF needs Microsoft Edge or Chrome on this computer. Choose the other format.")
+				problem = Lang.T("PDF and PNG need Microsoft Edge or Chrome on this computer. Choose the other format.")
 			End If
 	End Select
 	Return problem
@@ -269,9 +280,39 @@ Private Sub Next_Step (Value As Object)
 		End If
 		Return
 	End If
+	If CurrentStep = 2 Then
+		Dim repeated As Map = mBatch.RepeatedTicked
+		If repeated.Size > 0 And RepeatsText(repeated) <> AcceptedRepeats Then
+			page.AskConfirmOption(Lang.T("Repeated names"), Lang.F("People with a name that is already on the list: {1}. Check that it is not the same person twice.", repeated.Size), Lang.T("Continue"), _
+				Lang.T("Untick the repeated ones"), False, Me, "Accept_Repeats", "")
+			Return
+		End If
+	End If
 	If CurrentStep = 1 Then CurrentTab = "people"
 	CurrentStep = CurrentStep + 1
 	page.Redraw
+End Sub
+
+Private Sub Accept_Repeats (Value As Object, Untick As Boolean)
+	Dim repeated As Map = mBatch.RepeatedTicked
+	If Untick Then
+		For i = 0 To repeated.Size - 1
+			mBatch.SelectPerson(repeated.GetKeyAt(i), False)
+		Next
+	Else
+		AcceptedRepeats = RepeatsText(repeated)
+	End If
+	Next_Step("")
+End Sub
+
+'To ask again only if the repeated people change.
+Private Sub RepeatsText (Repeated As Map) As String
+	Dim sb As StringBuilder
+	sb.Initialize
+	For i = 0 To Repeated.Size - 1
+		sb.Append(Repeated.GetKeyAt(i)).Append(",")
+	Next
+	Return sb.ToString
 End Sub
 #End Region
 
@@ -437,6 +478,7 @@ Private Sub FillPeople
 	people.AddFilterEmpty("on", Theme.IC_CHECKED, Lang.T("Nobody ticked"), Lang.T("Tick the people who will receive a document."))
 	people.AddFilterEmpty("off", Theme.IC_OK, Lang.T("Everyone is ticked"), Lang.T("All the people on the list will receive a document."))
 	people.AddFilterEmpty("missing", Theme.IC_OK, Lang.T("No missing data"), Lang.T("Everyone has the data that the template needs."))
+	people.AddFilterEmpty("repeated", Theme.IC_OK, Lang.T("No repeated names"), Lang.T("Each name appears only once on the list."))
 	people.Columns.Clear
 	people.Columns.Add(Array As String(mBatch.TitleOf(first), 44))
 	people.Columns.Add(Array As String(mBatch.TitleOf(second), 30))
@@ -451,6 +493,8 @@ Private Sub FillPeople
 	people.Filters.Add(Array As String("on", Lang.T("Ticked")))
 	people.Filters.Add(Array As String("off", Lang.T("Not ticked")))
 	people.Filters.Add(Array As String("missing", Lang.T("Missing data")))
+	people.Filters.Add(Array As String("repeated", Lang.T("Repeated names")))
+	Dim repeated As Map = mBatch.RepeatedPeople
 	Dim items As List
 	items.Initialize
 	Dim keys As List
@@ -465,9 +509,14 @@ Private Sub FillPeople
 		End If
 		If problem <> "" Then tags = tags & "missing|"
 		Dim state As String = Lang.T("Ready")
+		If repeated.ContainsKey("" & i) Then
+			tags = tags & "repeated|"
+			state = Lang.T("Repeated name")
+		End If
 		If problem <> "" Then state = problem
 		Dim m As Map = people.CreateItem(i, Array As String(data.GetDefault(first, ""), data.GetDefault(second, ""), state), tags, "")
 		m.Put("tone", "ok")
+		If repeated.ContainsKey("" & i) Then m.Put("tone", "warn")
 		If problem <> "" Then
 			m.Put("tone", "warn")
 			m.Put("locked", True)
@@ -672,7 +721,7 @@ End Sub
 #End Region
 
 #Region 3. Output
-'pdf, original or both.
+'pdf, original, both or png.
 Private Sub OutputFormat As String
 	Dim defaultFormat As String = "pdf"
 	If CanMakePdf = False Then defaultFormat = "original"
@@ -703,8 +752,9 @@ Private Sub DrawOutput (Host As B4XView, Left As Int, Top As Int, Width As Int, 
 	formats.Initialize
 	formats.Add(Array As String("pdf", "PDF", "PDF"))
 	formats.Add(Array As String("original", program, mBatch.TemplateFormat))
-	formats.Add(Array As String("both", Lang.F("PDF and {1}", program), "PDF+" & mBatch.TemplateFormat))
-	kit.AddSegments(c, Me, "Set_Format", formats, OutputFormat, x, 13dip, itemWidth, 44dip)
+	formats.Add(Array As String("both", Lang.T("Both"), "PDF+" & mBatch.TemplateFormat))
+	formats.Add(Array As String("png", "PNG", "PNG"))
+	kit.AddSegments(c, Me, "Set_Format", formats, OutputFormat, x, 13dip, (free - 8dip) / 4, 44dip)
 
 	DrawTitle(c, 1, w, Lang.T("Save as"))
 	Dim modes As List
@@ -786,6 +836,7 @@ End Sub
 
 Private Sub UpdateExample
 	Dim extension As String = ".pdf"
+	If OutputFormat = "png" Then extension = ".png"
 	If OutputFormat = "original" Then extension = "." & mBatch.TemplateFormat.ToLowerCase
 	lblExample.Text = Lang.F("Example: {1}", mBatch.ExampleName & extension)
 End Sub
@@ -802,7 +853,11 @@ Private Sub DrawWaiting (Host As B4XView, Left As Int, Top As Int, Width As Int,
 	Dim y As Int = Height / 2 - 50dip
 	Dim total As Int = Max(1, mBatch.TotalToGenerate)
 	Dim text As String = Lang.F2("Filling in {1} of {2}", Position, total)
-	If Phase = "pdf" Then text = Lang.F2("Creating PDF {1} of {2}", Position, total)
+	If Phase = "pdf" And OutputFormat = "png" Then
+		text = Lang.F2("Creating picture {1} of {2}", Position, total)
+	Else If Phase = "pdf" Then
+		text = Lang.F2("Creating PDF {1} of {2}", Position, total)
+	End If
 	c.AddView(kit.CreateLabel(text, 18, Theme.TextMain, True, "CENTER", "CENTER"), 20dip, y, Width - 40dip, 34dip)
 	Dim w As Int = Min(460dip, Width - 60dip)
 	c.AddView(kit.CreateCard(Theme.SurfaceHover, Theme.SurfaceHover, 5dip), (Width - w) / 2, y + 48dip, w, 10dip)
@@ -823,11 +878,15 @@ Private Sub Generate_All (Value As Object)
 		Return
 	End If
 	#If B4J
-	If OutputFormat <> "original" And pdf.IsOwn(mBatch.TemplateFormat) And "sure" <> Value Then
+	Dim drawn As Boolean = pdf.IsOwn(mBatch.TemplateFormat)
+	If OutputFormat = "png" Then drawn = (mBatch.TemplateFormat <> "HTML")
+	If OutputFormat <> "original" And drawn And "sure" <> Value Then
 		Dim pages As OfficePages
 		pages.Initialize
 		If pages.IsIncomplete(mBatch.TemplatePath) Then
-			page.AskConfirm(Lang.T("Something will be missing in the PDF"), Lang.T("The template has a chart, a diagram or a picture that LoteDoc cannot draw. To have it complete, install LibreOffice or Office and choose Automatic in Settings."), Lang.T("Generate anyway"), Me, "Generate_All", "sure")
+			Dim advice As String = Lang.T("The template has a chart, a diagram or a picture that LoteDoc cannot draw. To have it complete, install LibreOffice or Office and choose Automatic in Settings.")
+			If OutputFormat = "png" Then advice = Lang.T("The template has a chart, a diagram or a picture that LoteDoc cannot draw. To have it complete, choose PDF or the format of the template.")
+			page.AskConfirm(Lang.T("Something will be missing"), advice, Lang.T("Generate anyway"), Me, "Generate_All", "sure")
 			Return
 		End If
 	End If
@@ -885,7 +944,11 @@ Private Sub Generate_Next
 	Phase = "pdf"
 	Position = 0
 	ShowProgress
-	pdf.Convert(mBatch.WorkFiles, mBatch.TemplateFormat, TemplateLibrary.CacheFolder)
+	If OutputFormat = "png" Then
+		pdf.Pictures(mBatch.WorkFiles, mBatch.TemplateFormat, TemplateLibrary.CacheFolder)
+	Else
+		pdf.Convert(mBatch.WorkFiles, mBatch.TemplateFormat, TemplateLibrary.CacheFolder)
+	End If
 	#End If
 End Sub
 
@@ -939,7 +1002,7 @@ Private Sub FinishNow
 	End If
 	Generating = False
 	page.Redraw
-	If failed > 0 Then page.ShowToast(Lang.F("Not converted to PDF: {1}. They stay in the format of the template.", Lang.Documents(failed)))
+	If failed > 0 Then page.ShowToast(Lang.F("Not converted: {1}. They stay in the format of the template.", Lang.Documents(failed)))
 End Sub
 
 Private Sub StopNow (Message As String)

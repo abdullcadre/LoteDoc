@@ -49,37 +49,39 @@ Library2=b4xpages
 Library3=sql
 Library4=javaobject
 ManifestCode='This code will be applied to the manifest file during compilation.~\n~'You do not need to modify it in most cases.~\n~'See this link for for more information: https://www.b4x.com/forum/showthread.php?p=78136~\n~AddManifestText(~\n~<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="36"/>~\n~<supports-screens android:largeScreens="true" ~\n~    android:normalScreens="true" ~\n~    android:smallScreens="true" ~\n~    android:anyDensity="true"/>)~\n~SetApplicationAttribute(android:icon, "@drawable/icon")~\n~SetApplicationAttribute(android:label, "$LABEL$")~\n~CreateResourceFromFile(Macro, Themes.LightTheme)~\n~'End of default text.~\n~
-Module10=|relative|..\SecBatch
-Module11=|relative|..\SecDocuments
-Module12=|relative|..\SecDrafts
-Module13=|relative|..\SecEditor
-Module14=|relative|..\SecHistory
-Module15=|relative|..\SecHome
-Module16=|relative|..\SecSettings
-Module17=|relative|..\SecTemplates
-Module18=|relative|..\SecTrash
-Module19=|relative|..\TemplateCards
+Module10=|relative|..\PrintJob
+Module11=|relative|..\SecAbout
+Module12=|relative|..\SecBatch
+Module13=|relative|..\SecDocuments
+Module14=|relative|..\SecDrafts
+Module15=|relative|..\SecEditor
+Module16=|relative|..\SecHistory
+Module17=|relative|..\SecHome
+Module18=|relative|..\SecSettings
+Module19=|relative|..\SecTemplates
 Module1=|relative|..\B4XMainPage
-Module20=|relative|..\TemplateLibrary
-Module21=|relative|..\Theme
-Module22=|relative|..\UIKit
+Module20=|relative|..\SecTrash
+Module21=|relative|..\TemplateCards
+Module22=|relative|..\TemplateLibrary
+Module23=|relative|..\Theme
+Module24=|relative|..\UIKit
 Module2=|relative|..\Batch
 Module3=|relative|..\DataList
 Module4=|relative|..\Database
-Module5=|relative|..\DocumentStore
-Module6=|relative|..\Engine
-Module7=|relative|..\Lang
-Module8=|relative|..\PrintJob
-Module9=|relative|..\SecAbout
+Module5=|relative|..\DeliveryList
+Module6=|relative|..\DocumentStore
+Module7=|relative|..\Engine
+Module8=|relative|..\Lang
+Module9=|relative|..\PinLock
 NumberOfFiles=22
 NumberOfLibraries=4
-NumberOfModules=22
+NumberOfModules=24
 Version=10.6
 @EndOfDesignText@
 #Region  Project Attributes 
 	#ApplicationLabel: LoteDoc
-	#VersionCode: 20
-	#VersionName: 0.10.2
+	#VersionCode: 21
+	#VersionName: 1.0.0
 	'SupportedOrientations possible values: unspecified, landscape or portrait.
 	#SupportedOrientations: portrait
 	#EdgeToEdgeOldDevices: True
