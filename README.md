@@ -13,7 +13,7 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: version 1.1.0 for Windows. The Android app is ready to be tested on phones.**
+> **Project status: version 1.1.1 for Windows. The Android app is ready to be tested on phones.**
 > Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PNG, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. All the data can be copied to another computer. **[Download LoteDoc.exe for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.exe)** and open it. There is nothing to install: LoteDoc makes the PDF files by itself, with the Microsoft Edge that comes with Windows. LibreOffice and Microsoft Office are optional.
 
 ![Home screen](docs/images/home.png)
@@ -307,6 +307,8 @@ LoteDoc/
 │   ├── B4J/brand-exe.ps1     After the build: icon, ZIP and single LoteDoc.exe
 │   ├── B4J/portable.cs       Source of the single LoteDoc.exe
 │   ├── B4J/installer.iss     Windows installer, made with Inno Setup
+│   ├── B4J/store-msix.ps1    Package for the Microsoft Store
+│   ├── B4J/store/            Manifest and icons of that package
 │   ├── B4A/LoteDoc.b4a       Android project
 │   ├── B4A/PdfTools.bas      Android only: PDF and PNG with the WebView
 │   ├── B4A/PhoneTools.bas    Android only: choose, open, share, save and print files
@@ -351,6 +353,16 @@ The app compares its own `APP_VERSION` with the tag of the latest release, and *
 
 **Windows installer (optional).** After the build, open [`installer.iss`](LoteDoc/B4J/installer.iss) in [Inno Setup](https://jrsoftware.org/isdl.php) and choose *Build > Compile*. It creates `LoteDoc-1.0.0-setup.exe` in the folder of the version. It installs LoteDoc for the current user, without the administrator password, with shortcuts and an uninstaller that asks before deleting any data. It can be attached to the release, but `LoteDoc.exe` must be there too, because *About > Update* downloads that file.
 
+**Microsoft Store (MSIX).** After the build, run [`store-msix.ps1`](LoteDoc/B4J/store-msix.ps1) in PowerShell, in the `LoteDoc/B4J` folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File store-msix.ps1 -Test
+```
+
+The first time, it downloads the packaging tools of Microsoft. It creates `LoteDoc-<version>-store.msix` in the folder of the version, to upload in Partner Center, where Microsoft signs it. With `-Test`, it also installs the app on the computer, which needs the *Developer Mode* of Windows; `-Remove` takes it away, with what was saved in it.
+
+The Store version is the same program with a small file, `store.txt`, that changes three things: the data goes to the folder that Windows gives to the app, the documents go to `Documents\LoteDoc`, and the Store updates LoteDoc instead of the *Update* button. Uninstalling it deletes the data but not the documents, so save a copy in *Settings* first.
+
 **Android (APK).** Open `LoteDoc/B4A/LoteDoc.b4a` in B4A, select *Release* and compile with the project's signing key. Use *Release* also for tests, because the part that shares files with other apps may not work in *Debug*. It needs the `SQL` and `JavaObject` libraries, which come with B4A.
 
 **Google Play (AAB).** Google Play requires new apps to be uploaded as an Android App Bundle, so the store version is built as an AAB with the same signing key.
@@ -383,11 +395,15 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] Portable Windows EXE (0.9.2)
 - [x] Android app: documents made on the phone, sharing and printing (1.1.0)
 - [ ] Android APK tested on phones and published
+- [x] Package for the Microsoft Store (1.1.1)
+- [ ] Microsoft Store release
 - [ ] Google Play release
 
 ## Privacy
 
 LoteDoc is designed to keep participant data on the device, in a local SQLite file. It needs no account and no server. *About* asks GitHub for the number of the latest version and sends no user data. Do not commit real participant lists or generated documents to this repository.
+
+The full text is in the [privacy policy](PRIVACY.md).
 
 ## Author and ownership
 

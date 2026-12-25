@@ -430,3 +430,5 @@ Choose an Excel file (.xlsx).=Escolha um ficheiro Excel (.xlsx).
 Saved in Downloads, in the LoteDoc folder: {1}.=Guardado em Transferências, na pasta LoteDoc: {1}.
 The files could not be saved. Use Share instead.=Não foi possível guardar os ficheiros. Use Partilhar.
 There is no app on this phone for this kind of file.=Este telefone não tem uma aplicação para este tipo de ficheiro.
+Open in the Microsoft Store=Abrir na Microsoft Store
+The Microsoft Store keeps LoteDoc up to date.=A Microsoft Store mantém o LoteDoc actualizado.

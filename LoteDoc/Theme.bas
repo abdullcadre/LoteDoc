@@ -6,7 +6,7 @@ Version=9.85
 @EndOfDesignText@
 'Colours, icon positions and fixed data. Change them here and the whole app follows.
 Sub Process_Globals
-	Public Const APP_VERSION As String = "1.1.0"
+	Public Const APP_VERSION As String = "1.1.1"
 
 	'Set by Apply; different in the light and dark themes
 	Public Dark As Boolean
@@ -113,6 +113,7 @@ Sub Process_Globals
 	Public Const COLOR_TRASH As Int = 5
 
 	'Latest version published on GitHub. The tag must be like v1.0.0
+	Public Const STORE_PAGE As String = "https://apps.microsoft.com/detail/9N2V5Q7NDNPV"
 	Public Const RELEASES_PAGE As String = "https://github.com/abdullcadre/LoteDoc/releases/latest"
 	Public Const RELEASES_FILES As String = "https://github.com/abdullcadre/LoteDoc/releases/download/"
 	Public Const EDGE_PAGE As String = "https://www.microsoft.com/edge/download"

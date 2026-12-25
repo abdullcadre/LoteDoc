@@ -41,7 +41,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	pnlVersion = kit.CreatePanel(Theme.CLEAR)
 	c.AddView(pnlVersion, 1dip, 85dip, usable - 2dip, 62dip)
 	#If B4J
-	updates.Check
+	If Database.IsStore = False Then updates.Check
 	#End If
 	DrawVersion
 
@@ -75,11 +75,21 @@ Private Sub DrawVersion
 	Dim text As String = ""
 	'Where the text ends and the buttons start
 	Dim right As Int = width - 53dip
-	Dim line As B4XView = kit.CreateClickable(Me, "Open_Link", Theme.RELEASES_PAGE, Theme.Surface, Theme.SurfaceSoft, Theme.CLEAR, 0)
+	Dim address As String = Theme.RELEASES_PAGE
+	If Database.IsStore Then address = Theme.STORE_PAGE
+	Dim line As B4XView = kit.CreateClickable(Me, "Open_Link", address, Theme.Surface, Theme.SurfaceSoft, Theme.CLEAR, 0)
 	pnlVersion.AddView(line, 0, 0, width, 62dip)
 	#If B4J
-	kit.Tip(line, Lang.T("Open the version on GitHub"))
-	Select updates.State
+	If Database.IsStore Then
+		kit.Tip(line, Lang.T("Open in the Microsoft Store"))
+	Else
+		kit.Tip(line, Lang.T("Open the version on GitHub"))
+	End If
+	Dim state As String = updates.State
+	If Database.IsStore Then state = "store"
+	Select state
+		Case "store"
+			text = Lang.T("The Microsoft Store keeps LoteDoc up to date.")
 		Case "checking"
 			text = Lang.T("Checking for updates...")
 			icon = Theme.IC_REFRESH
@@ -132,7 +142,7 @@ Private Sub Update_Changed (Value As Object)
 End Sub
 
 Private Sub Check_Again (Value As Object)
-	updates.Check
+	If Database.IsStore = False Then updates.Check
 	DrawVersion
 End Sub
 

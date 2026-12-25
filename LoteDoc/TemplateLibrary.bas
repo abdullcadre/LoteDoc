@@ -52,6 +52,16 @@ End Sub
 
 Public Sub DocumentsFolder As String
 	Dim path As String = Database.GetSetting("documents_folder", "")
+	#If B4J
+	If path = "" And Database.IsStore Then
+		'Windows deletes the folder of the app when it is uninstalled: the documents stay in the user's own folder
+		Dim jo As JavaObject
+		jo.InitializeStatic("javax.swing.filechooser.FileSystemView")
+		path = jo.RunMethodJO("getFileSystemView", Null).RunMethodJO("getDefaultDirectory", Null).RunMethod("getPath", Null)
+		File.MakeDir(path, "LoteDoc")
+		path = File.Combine(path, "LoteDoc")
+	End If
+	#End If
 	If path = "" Then
 		File.MakeDir(Database.DataFolder, "Documents")
 		path = File.Combine(Database.DataFolder, "Documents")

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Identity of LoteDoc in the Microsoft Store (Partner Center > Product identity). store-msix.ps1 puts the version. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="AbdulCadre.LoteDoc" Publisher="CN=5B611AB0-CD1B-4032-A668-3812AC09774F" Version="0.0.0.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>LoteDoc</DisplayName>
+    <PublisherDisplayName>Abdul Cadre</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="pt-PT" />
+    <Resource Language="en-US" />
+  </Resources>
+  <Applications>
+    <Application Id="LoteDoc" Executable="LoteDoc.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="LoteDoc" Description="Certificates, letters and invitations in bulk, from a template and an Excel list"
+                          BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

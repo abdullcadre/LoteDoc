@@ -9,6 +9,7 @@ Sub Process_Globals
 	Private db As SQL
 	Private IsOpen As Boolean
 	Private Folder As String
+	Private StoreFamily As String
 	Private Const DB_NAME As String = "lotedoc.db"
 	Private Const SCHEMA_VERSION As Int = 3
 End Sub
@@ -27,9 +28,17 @@ End Sub
 
 'On the PC, data stays beside the program (portable version).
 'If that folder is read-only, the user's data folder is used.
+'The Microsoft Store version uses the folder that Windows gives to the app: other programs, such as Edge, do not see what it writes in the rest of AppData.
 Private Sub ChooseFolder As String
 	Dim p As String
 	#If B4J
+	If File.Exists(File.DirApp, "store.txt") Then
+		StoreFamily = File.ReadString(File.DirApp, "store.txt").Trim
+		p = File.Combine(GetEnvironmentVariable("LOCALAPPDATA", ""), "Packages")
+		p = File.Combine(File.Combine(p, StoreFamily), "LocalState")
+		If File.Exists(p, "") = False Then File.MakeDir(p, "")
+		Return p
+	End If
 	Try
 		File.MakeDir(File.DirApp, "Data")
 		p = File.Combine(File.DirApp, "Data")
@@ -122,6 +131,11 @@ End Sub
 
 Public Sub CountTrash As Int
 	Return Count("SELECT (SELECT COUNT(*) FROM batches WHERE deleted_at IS NOT NULL) + (SELECT COUNT(*) FROM templates WHERE deleted_at IS NOT NULL)")
+End Sub
+
+'If this is the version installed by the Microsoft Store, which also updates it. Made by store-msix.ps1.
+Public Sub IsStore As Boolean
+	Return StoreFamily <> ""
 End Sub
 
 Public Sub DataFolder As String
