@@ -69,7 +69,7 @@ You can move freely between the steps that are already filled in.
 
 ### In the app now
 
-The home screen is shown at the top of this page. The pictures show the Windows app in English. Text may look slightly different on your computer, because the app uses the system font.
+The home screen is shown at the top of this page. The pictures show the Windows app in English; the last one shows the Android app. Text may look slightly different on your computer, because the app uses the system font.
 
 **Template library.** Show templates as cards or as a list, search them, and filter by favourites, your own or format. Imported templates get a thumbnail of their first page. The menu on each one lets you use, edit, open, duplicate or delete it.
 
@@ -136,6 +136,10 @@ People whose name appears more than once are marked, and LoteDoc asks before giv
 **About.**
 
 ![About screen](docs/images/about.png)
+
+**On the phone.** The same four steps, in one column. *Share* sends the documents to other apps.
+
+![Android app: files, participants, documents and a finished certificate](docs/images/android.png)
 
 ## Features
 

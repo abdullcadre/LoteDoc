@@ -2,7 +2,8 @@
 # Connect the phone with USB debugging on, open LoteDoc in English and run, in the LoteDoc/B4A folder:
 #   powershell -ExecutionPolicy Bypass -File capture-store.ps1
 # If adb is not found, add its path:  -Adb "C:\Android\platform-tools\adb.exe"
-param([string]$Adb = "")
+# To take only some of them:  -Only 2,3,4,5,6
+param([string]$Adb = "", [string]$Only = "")
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -23,8 +24,7 @@ $state = & $Adb get-state
 if ("$state".Trim() -ne "device") { Write-Host "Connect one phone and accept the USB debugging request on it." -ForegroundColor Red; exit 1 }
 
 New-Item -ItemType Directory -Force $out | Out-Null
-& $Adb push $sample /sdcard/Download/participantes_exemplo.xlsx | Out-Null
-Write-Host "The sample list is in Downloads on the phone. Use it, so that no real names appear." -ForegroundColor Yellow
+& $Adb push $sample /sdcard/Download/participants.xlsx | Out-Null
 
 $screens = @(
     @("1-home", "Home"),
@@ -36,8 +36,14 @@ $screens = @(
     @("7-templates", "Templates"),
     @("8-dark", "Home in the dark theme")
 )
-Write-Host "Before you start, in the app: make a new batch with this list, and write a real institution, name and position in Fields." -ForegroundColor Yellow
+Write-Host "Prepare the app first:" -ForegroundColor Yellow
+Write-Host "  1. Tap New batch and choose the certificate of participation."
+Write-Host "  2. Choose the list participants.xlsx, in Downloads. It must show 3 people."
+Write-Host "  3. In Data > Fields, write the institution, the name and the position of who signs."
+Read-Host "Press Enter when it is ready" | Out-Null
+$wanted = @($Only -split "[, ]+" | Where-Object { $_ -ne "" })
 foreach ($screen in $screens) {
+    if (($wanted.Count -gt 0) -and ($wanted -notcontains $screen[0].Substring(0, 1))) { continue }
     $answer = Read-Host "Show on the phone: $($screen[1]). Press Enter to take it, or S to skip"
     if ($answer -eq "s") { continue }
     & $Adb shell screencap -p /sdcard/lotedoc-shot.png
