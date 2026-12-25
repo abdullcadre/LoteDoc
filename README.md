@@ -186,7 +186,7 @@ The last column shows whether a feature already works, or the version it is plan
 | [`certificado_formacao.html`](Modelos/HTML/certificado_formacao.html) | HTML | A4 landscape |
 | [`cracha_participante.html`](Modelos/HTML/cracha_participante.html) | HTML | 90 × 130 mm |
 
-Each one was filled with a short name and a very long name, then converted to PDF. All of them stayed on one page. People's names in the examples are fictitious.
+Each one was filled with a short name and a very long name, then converted to PDF. All of them stayed on one page. The names in the examples are used only for demonstration.
 
 ## Placeholders
 
@@ -210,8 +210,8 @@ Start from [`participantes_exemplo.xlsx`](Modelos/participantes_exemplo.xlsx). T
 
 | nome | curso | evento | data |
 |---|---|---|---|
-| Ana Macuácua | Informática | Jornadas Científicas | 24 de Dezembro de 2026 |
-| Belmiro Sitoe | Biologia | Jornadas Científicas | 24 de Dezembro de 2026 |
+| Abdul Cadre | Informática | Jornadas Científicas | 24 de Dezembro de 2026 |
+| Momed Hassamo | Gestão | Jornadas Científicas | 24 de Dezembro de 2026 |
 
 Titles may have capitals, spaces and accents: *Carga Horária* matches `{{carga_horaria}}`. Dates can be real Excel dates, which are written out in Portuguese (5 de Março de 2026), or text, which is kept as typed. The file must be `.xlsx`, without a password.
 
