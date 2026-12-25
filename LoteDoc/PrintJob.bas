@@ -4,14 +4,12 @@ ModulesStructureVersion=1
 Type=Class
 Version=9.85
 @EndOfDesignText@
-'Joins documents in one PDF and opens it, so the user picks the printer there.
+'Joins documents in one PDF and opens it, so the user picks the printer there. On the phone, Android asks for the printer.
 'Before that, asks which documents, how many copies and how many pages in each sheet.
 Sub Class_Globals
 	Private kit As UIKit
 	Private page As B4XMainPage
-	#If B4J
 	Private pdf As PdfTools
-	#End If
 	Private Busy As Boolean
 	Private WorkFolder As String
 	Private Prepared As List
@@ -32,12 +30,9 @@ Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage)
 	Prepared.Initialize
 	Wanted.Initialize
 	Waiting.Initialize
-	#If B4J
 	pdf.Initialize(Me)
-	#End If
 End Sub
 
-#If B4J
 Public Sub Start (Paths As List)
 	If Busy Then Return
 	If Paths.Size = 0 Then
@@ -212,11 +207,15 @@ Private Sub Pdf_Joined (Path As String)
 	If Path = "" Then
 		page.ShowToast(Lang.T("The documents could not be prepared. Open the folder and print them from there."))
 	Else
+		#If B4J
 		kit.OpenExternal(Path, "")
 		page.ShowToast(Lang.F("{1} ready. Press Ctrl+P in the window that opened.", Lang.Documents(Prepared.Size)))
+		#Else
+		page.HideToast
+		page.PrintFile(Path)
+		#End If
 	End If
 End Sub
 
 Private Sub Pdf_Thumbnail (Id As Int)
 End Sub
-#End If

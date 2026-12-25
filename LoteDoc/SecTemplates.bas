@@ -28,8 +28,16 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	views.Initialize
 	views.Add(Array As String("grid", "", Theme.IC_GRID))
 	views.Add(Array As String("list", "", Theme.IC_LIST))
-	kit.AddSegments(Host, Me, "Set_View", views, view, margin + usable - 96dip, 0, 44dip, 40dip)
-	Host.AddView(kit.CreateButton(page, "Choose_File", "import", Lang.T("Import template"), Theme.IC_UPLOAD, "primary", 176dip, 40dip), margin + usable - 280dip, 0, 176dip, 40dip)
+	Dim used As Int = 292dip
+	If page.IsCompact Then
+		'Cards only; the space is for the search
+		used = 52dip
+		view = "grid"
+		Host.AddView(kit.Tip(kit.CreateIconButton(page, "Choose_File", "import", Theme.IC_UPLOAD, Theme.RowAccent, Theme.SurfaceHover, 42dip, 38dip), Lang.T("Import template")), margin + usable - 42dip, 0, 42dip, 38dip)
+	Else
+		kit.AddSegments(Host, Me, "Set_View", views, view, margin + usable - 96dip, 0, 44dip, 40dip)
+		Host.AddView(kit.CreateButton(page, "Choose_File", "import", Lang.T("Import template"), Theme.IC_UPLOAD, "primary", 176dip, 40dip), margin + usable - 280dip, 0, 176dip, 40dip)
+	End If
 
 	table.AsCards = (view = "grid")
 	table.Columns.Clear
@@ -44,7 +52,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	table.Actions.Add(Array As String("delete", Lang.T("Delete"), Theme.IC_TRASH))
 	FillFilters(table)
 	table.SetItems(TemplateItems(table))
-	table.Draw(Host, margin, 0, usable, Height - 12dip, 0, 292dip, True)
+	table.Draw(Host, margin, 0, usable, Height - 12dip, 0, used, True)
 End Sub
 
 'Also used by the window that chooses a template for the batch.

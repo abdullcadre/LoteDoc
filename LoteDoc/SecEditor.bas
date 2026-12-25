@@ -236,6 +236,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim margin As Int = page.ContentMargin
 	Dim usable As Int = Width - 2 * margin
 	Dim bodyHeight As Int = Height - 90dip
+	If page.IsCompact Then ViewMode = "list"
 	If ViewMode = "list" Then
 		DrawList(Host, margin, usable, Width, bodyHeight)
 	Else
@@ -253,9 +254,9 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Host.AddView(bar, margin, Height - 80dip, usable, 66dip)
 	bar.AddView(kit.CreateButton(Me, "Cancel_Edit", "", Lang.T("Cancel"), -1, "outline", 104dip, 42dip), 12dip, 12dip, 104dip, 42dip)
 	#If B4J
-	bar.AddView(kit.CreateButton(Me, "Open_External", "", cards.OpenText(FormatName), Theme.IC_EXTERNAL, "outline", 214dip, 42dip), 124dip, 12dip, 214dip, 42dip)
+	If page.IsCompact = False Then bar.AddView(kit.CreateButton(Me, "Open_External", "", cards.OpenText(FormatName), Theme.IC_EXTERNAL, "outline", 214dip, 42dip), 124dip, 12dip, 214dip, 42dip)
 	#End If
-	If CanDraw Then
+	If CanDraw And page.IsCompact = False Then
 		Dim views As List
 		views.Initialize
 		views.Add(Array As String("page", Lang.T("Page"), Theme.IC_VIEW))

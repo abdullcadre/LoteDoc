@@ -29,7 +29,11 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim content As B4XView = kit.CreatePanel(Theme.CLEAR)
 
 	Dim c As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-	content.AddView(c, margin, 0, usable, 84dip + 5 * 64dip)
+	Dim cardHeight As Int = 84dip + 5 * 64dip
+	#If B4A
+	cardHeight = cardHeight - 64dip
+	#End If
+	content.AddView(c, margin, 0, usable, cardHeight)
 	c.AddView(kit.CreateImage("lotedoc.png", 44dip), 22dip, 20dip, 44dip, 44dip)
 	c.AddView(kit.CreateLabel("LoteDoc", 22, Theme.TextMain, False, "CENTER", "LEFT"), 82dip, 0, usable - 100dip, 84dip)
 
@@ -41,16 +45,21 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	#End If
 	DrawVersion
 
+	#If B4J
 	DrawLink(c, 148dip, usable, Lang.T("LibreOffice (optional): for templates with charts and diagrams"), Theme.LIBREOFFICE_PAGE, Theme.IC_EXTERNAL, False)
-	DrawLink(c, 212dip, usable, Lang.T("Developer's portfolio"), Theme.AUTHOR_SITE, Theme.IC_EXTERNAL, False)
-	DrawLink(c, 276dip, usable, "LinkedIn", Theme.AUTHOR_LINKEDIN, Theme.IC_EXTERNAL, False)
-	DrawLink(c, 340dip, usable, Lang.T("Report a problem"), "mailto:" & Theme.AUTHOR_EMAIL & "?subject=LoteDoc%20" & Theme.APP_VERSION, Theme.IC_MAIL, True)
+	Dim top As Int = 212dip
+	#Else
+	Dim top As Int = 148dip
+	#End If
+	DrawLink(c, top, usable, Lang.T("Developer's portfolio"), Theme.AUTHOR_SITE, Theme.IC_EXTERNAL, False)
+	DrawLink(c, top + 64dip, usable, "LinkedIn", Theme.AUTHOR_LINKEDIN, Theme.IC_EXTERNAL, False)
+	DrawLink(c, top + 128dip, usable, Lang.T("Report a problem"), "mailto:" & Theme.AUTHOR_EMAIL & "?subject=LoteDoc%20" & Theme.APP_VERSION, Theme.IC_MAIL, True)
 
 	Dim n As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-	content.AddView(n, margin, 420dip, usable, 148dip)
+	content.AddView(n, margin, cardHeight + 16dip, usable, 148dip)
 	n.AddView(kit.CreateLabel("LoteDoc", 14, Theme.TextMain, False, "CENTER", "LEFT"), 22dip, 14dip, usable - 44dip, 24dip)
 	n.AddView(kit.CreateLabel(Lang.F("Developed by {1}, 2026.", Theme.AUTHOR_NAME) & " " & Theme.AUTHOR_EMAIL, 14, Theme.TextMuted, False, "CENTER", "LEFT"), 22dip, 38dip, usable - 44dip, 24dip)
-	n.AddView(kit.CreateLabel(Lang.T("Works without internet. Your data stays on this computer."), 14, Theme.TextMuted, False, "CENTER", "LEFT"), 22dip, 62dip, usable - 44dip, 24dip)
+	n.AddView(kit.CreateLabel(Lang.T("Works without internet. Your data stays on this device."), 14, Theme.TextMuted, False, "CENTER", "LEFT"), 22dip, 62dip, usable - 44dip, 24dip)
 	Dim icons As B4XView = kit.CreateClickable(Me, "Open_Link", "https://lucide.dev", Theme.CLEAR, Theme.SurfaceHover, Theme.CLEAR, 6dip)
 	n.AddView(icons, 14dip, 102dip, 220dip, 30dip)
 	icons.AddView(kit.CreateLabel(Lang.T("Icons: Lucide (ISC)"), 14, Theme.Accent, False, "CENTER", "LEFT"), 8dip, 0, 204dip, 30dip)

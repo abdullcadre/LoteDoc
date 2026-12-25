@@ -10,9 +10,7 @@ Sub Class_Globals
 	Private page As B4XMainPage
 	Private mBatch As Batch
 	Private documents As SecDocuments
-	#If B4J
 	Private pdf As PdfTools
-	#End If
 	Private CurrentStep As Int = 1
 	Private CurrentTab As String = "people"
 	Private pnlAction As B4XView
@@ -43,9 +41,7 @@ Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage, NewBatch As Batch, m
 	picker.AsCards = True
 	picker.CanPick = False
 	picker.InWindow = True
-	#If B4J
 	pdf.Initialize(Me)
-	#End If
 End Sub
 
 Public Sub IsGenerating As Boolean
@@ -96,6 +92,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim usable As Int = Width - 2 * margin
 	DrawSteps(Host, margin, 0, usable)
 	Dim top As Int = 58dip
+	If page.IsCompact Then top = 70dip
 	Dim bodyHeight As Int = Height - top - 90dip
 	If CurrentStep = 4 And Generating = False And mBatch.HasResults = False Then CurrentStep = 1
 	Select CurrentStep
@@ -146,15 +143,23 @@ Private Sub DrawSteps (Host As B4XView, Left As Int, Top As Int, Width As Int)
 		'The last one ends exactly at the margin
 		If i = 3 Then w = Width - 3 * (normal + 8dip)
 		Dim p As B4XView = kit.CreateClickable(Me, "Go_Step", number, back, hover, border, 10dip)
-		Host.AddView(p, Left + i * (normal + 8dip), Top, w, 44dip)
+		Dim small As Boolean = page.IsCompact
 		Dim c As B4XView = kit.CreateCard(circle, circle, 13dip)
-		p.AddView(c, 10dip, 9dip, 26dip, 26dip)
+		If small Then
+			'The name goes below the number
+			Host.AddView(p, Left + i * (normal + 8dip), Top, w, 58dip)
+			p.AddView(c, (w - 26dip) / 2, 6dip, 26dip, 26dip)
+			p.AddView(kit.CreateLabel(titles(i), 11, color, True, "CENTER", "CENTER"), 0, 34dip, w, 20dip)
+		Else
+			Host.AddView(p, Left + i * (normal + 8dip), Top, w, 44dip)
+			p.AddView(c, 10dip, 9dip, 26dip, 26dip)
+		End If
 		If number <> CurrentStep And IsDone(number) Then
 			c.AddView(kit.CreateIcon(Theme.IC_SAVE, Theme.RowAccent, 14dip), 6dip, 6dip, 14dip, 14dip)
 		Else
 			c.AddView(kit.CreateLabel(number, 13, numberColor, True, "CENTER", "CENTER"), 0, 0, 26dip, 26dip)
 		End If
-		If w > 110dip Then p.AddView(kit.CreateLabel(titles(i), 14, color, True, "CENTER", "LEFT"), 46dip, 0, w - 50dip, 44dip)
+		If small = False And w > 110dip Then p.AddView(kit.CreateLabel(titles(i), 14, color, True, "CENTER", "LEFT"), 46dip, 0, w - 50dip, 44dip)
 	Next
 End Sub
 
@@ -227,6 +232,12 @@ Private Sub UpdateAction
 		Return
 	End If
 	If CurrentStep = 4 Then
+		If page.IsCompact Then
+			Dim half As Int = (width - 32dip) / 2
+			pnlAction.AddView(kit.CreateButton(Me, "Go_Step", 3, Lang.T("Generate again"), -1, "outline", half, 42dip), 12dip, 12dip, half, 42dip)
+			pnlAction.AddView(kit.CreateButton(page, "New_Batch", "", Lang.T("New batch"), Theme.IC_PLUS, "primary", half, 42dip), 20dip + half, 12dip, half, 42dip)
+			Return
+		End If
 		pnlAction.AddView(kit.CreateIcon(Theme.IC_OK, Theme.RowAccent, 24dip), 18dip, 21dip, 24dip, 24dip)
 		pnlAction.AddView(kit.CreateLabel(Lang.F("Created: {1}", Lang.Documents(mBatch.TotalCreated)), 15, Theme.TextMain, True, "CENTER", "LEFT"), 54dip, 0, width - 380dip, 66dip)
 		pnlAction.AddView(kit.CreateButton(Me, "Go_Step", 3, Lang.T("Generate again"), -1, "outline", 146dip, 42dip), width - 304dip, 12dip, 146dip, 42dip)
@@ -234,7 +245,9 @@ Private Sub UpdateAction
 		Return
 	End If
 	Dim textLeft As Int = 18dip
-	If CurrentStep > 1 Then
+	If CurrentStep > 1 And page.IsCompact Then
+		pnlAction.AddView(kit.CreateIconButton(Me, "Go_Step", CurrentStep - 1, Theme.IC_BACK, Theme.RowText, Theme.SurfaceHover, 42dip, 42dip), 12dip, 12dip, 42dip, 42dip)
+	Else If CurrentStep > 1 Then
 		pnlAction.AddView(kit.CreateButton(Me, "Go_Step", CurrentStep - 1, Lang.T("Back"), Theme.IC_BACK, "outline", 104dip, 42dip), 12dip, 12dip, 104dip, 42dip)
 		textLeft = 130dip
 	End If
@@ -258,8 +271,9 @@ Private Sub UpdateAction
 	Dim style As String = "primary"
 	If problem <> "" Then
 		style = "soft"
-		pnlAction.AddView(kit.CreateIcon(Theme.IC_WARNING, Theme.RowText, 20dip), textLeft, 23dip, 20dip, 20dip)
-		pnlAction.AddView(kit.CreateLabel(problem, 14, Theme.TextMain, False, "CENTER", "LEFT"), textLeft + 30dip, 0, right - textLeft - 42dip, 66dip)
+		'On a phone there is no room: the message appears when the button is pressed
+		If page.IsCompact = False Then pnlAction.AddView(kit.CreateIcon(Theme.IC_WARNING, Theme.RowText, 20dip), textLeft, 23dip, 20dip, 20dip)
+		If page.IsCompact = False Then pnlAction.AddView(kit.CreateLabel(problem, 14, Theme.TextMain, False, "CENTER", "LEFT"), textLeft + 30dip, 0, right - textLeft - 42dip, 66dip)
 	End If
 	If CurrentStep = 3 Then
 		pnlAction.AddView(kit.CreateButton(Me, "Generate_All", "", Lang.F("Generate {1}", Lang.Documents(mBatch.CountSelected)), Theme.IC_GENERATE, style, 214dip, 42dip), width - 226dip, 12dip, 214dip, 42dip)
@@ -319,8 +333,10 @@ End Sub
 #Region 1. Files
 Private Sub DrawFiles (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int, HostWidth As Int)
 	Dim w As Int = Width
+	Dim rowHeight As Int = 116dip
+	If page.IsCompact Then rowHeight = 146dip
 	Dim c As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
-	Host.AddView(c, Left, Top, w, 233dip)
+	Host.AddView(c, Left, Top, w, 2 * rowHeight + 1dip)
 	Dim format As String = mBatch.TemplateFormat
 	Dim name As String = Lang.T("Choose a template")
 	Dim detail As String = Lang.T("PowerPoint, Word or HTML")
@@ -330,11 +346,11 @@ Private Sub DrawFiles (Host As B4XView, Left As Int, Top As Int, Width As Int, H
 	End If
 	Dim tile As B4XView = DrawFileRow(c, 0, w, mBatch.HasTemplate, Lang.T("Template"), name, detail, format, "Template_Menu")
 	If mBatch.HasTemplate Then
-		page.TemplatePicture(tile, mBatch.Template, 124dip, 88dip)
+		page.TemplatePicture(tile, mBatch.Template, tile.Width, 88dip)
 	Else
-		tile.AddView(kit.CreateIcon(Theme.IC_TEMPLATES, Theme.RowAccent, 30dip), 47dip, 29dip, 30dip, 30dip)
+		tile.AddView(kit.CreateIcon(Theme.IC_TEMPLATES, Theme.RowAccent, 30dip), (tile.Width - 30dip) / 2, 29dip, 30dip, 30dip)
 	End If
-	c.AddView(kit.CreatePanel(Theme.Line), 18dip, 116dip, w - 36dip, 1dip)
+	c.AddView(kit.CreatePanel(Theme.Line), 18dip, rowHeight, w - 36dip, 1dip)
 	Dim hasList As Boolean = (mBatch.People.Size > 0)
 	name = Lang.T("Choose the Excel list")
 	detail = Lang.T("The first row of the Excel file has the headings.")
@@ -342,10 +358,10 @@ Private Sub DrawFiles (Host As B4XView, Left As Int, Top As Int, Width As Int, H
 		name = mBatch.ExcelFile
 		detail = Lang.F2("People: {1}, columns: {2}", mBatch.People.Size, mBatch.Headings.Size)
 	End If
-	tile = DrawFileRow(c, 117dip, w, hasList, Lang.T("Participants"), name, detail, "XLSX", "Excel_Menu")
-	tile.AddView(kit.CreateFormatIcon("XLSX", 44dip), 40dip, 22dip, 44dip, 44dip)
+	tile = DrawFileRow(c, rowHeight + 1dip, w, hasList, Lang.T("Participants"), name, detail, "XLSX", "Excel_Menu")
+	tile.AddView(kit.CreateFormatIcon("XLSX", 44dip), (tile.Width - 44dip) / 2, 22dip, 44dip, 44dip)
 	#If B4J
-	Host.AddView(kit.CreateLabel(Lang.T("You can also drop the files anywhere in the window."), 13, Theme.TextMuted, False, "CENTER", "LEFT"), Left + 4dip, Top + 243dip, w, 28dip)
+	If page.IsCompact = False Then Host.AddView(kit.CreateLabel(Lang.T("You can also drop the files anywhere in the window."), 13, Theme.TextMuted, False, "CENTER", "LEFT"), Left + 4dip, Top + 243dip, w, 28dip)
 	#End If
 End Sub
 
@@ -354,17 +370,29 @@ Private Sub DrawFileRow (Card As B4XView, Top As Int, Width As Int, Chosen As Bo
 	Dim back As Int = Theme.SurfaceSoft
 	If Chosen Then back = Theme.FormatTile(Format)
 	Dim tile As B4XView = kit.CreateCard(back, back, 10dip)
-	Card.AddView(tile, 18dip, Top + 14dip, 124dip, 88dip)
+	Dim tileWidth As Int = 124dip
+	Dim textLeft As Int = 158dip
 	Dim textWidth As Int = Width - 330dip
-	Card.AddView(kit.CreateLabel(Title, 12, Theme.TextMuted, True, "BOTTOM", "LEFT"), 158dip, Top + 14dip, textWidth, 22dip)
-	Card.AddView(kit.CreateLabel(Name, 16, Theme.TextMain, True, "CENTER", "LEFT"), 158dip, Top + 36dip, textWidth, 42dip)
-	Card.AddView(kit.CreateLabel(Detail, 13, Theme.TextMuted, False, "TOP", "LEFT"), 158dip, Top + 78dip, textWidth, 24dip)
+	Dim buttonLeft As Int = Width - 148dip
+	Dim buttonTop As Int = Top + 37dip
+	If page.IsCompact Then
+		'The button goes below the text
+		tileWidth = 96dip
+		textLeft = 130dip
+		textWidth = Width - 144dip
+		buttonLeft = 130dip
+		buttonTop = Top + 98dip
+	End If
+	Card.AddView(tile, 18dip, Top + 14dip, tileWidth, 88dip)
+	Card.AddView(kit.CreateLabel(Title, 12, Theme.TextMuted, True, "BOTTOM", "LEFT"), textLeft, Top + 14dip, textWidth, 22dip)
+	Card.AddView(kit.CreateLabel(Name, 16, Theme.TextMain, True, "CENTER", "LEFT"), textLeft, Top + 36dip, textWidth, 42dip)
+	Card.AddView(kit.CreateLabel(Detail, 13, Theme.TextMuted, False, "TOP", "LEFT"), textLeft, Top + 78dip, textWidth, 24dip)
 	Dim text As String = Lang.T("Choose")
 	If Chosen Then text = Lang.T("Change")
 	If Chosen Or Action = "Template_Menu" Then
-		Card.AddView(kit.CreateDropDown(Me, Action, "", text, -1, 130dip, 42dip), Width - 148dip, Top + 37dip, 130dip, 42dip)
+		Card.AddView(kit.CreateDropDown(Me, Action, "", text, -1, 130dip, 38dip), buttonLeft, buttonTop, 130dip, 38dip)
 	Else
-		Card.AddView(kit.CreateButton(Me, Action, "", text, Theme.IC_UPLOAD, "soft", 130dip, 42dip), Width - 148dip, Top + 37dip, 130dip, 42dip)
+		Card.AddView(kit.CreateButton(Me, Action, "", text, Theme.IC_UPLOAD, "soft", 130dip, 38dip), buttonLeft, buttonTop, 130dip, 38dip)
 	End If
 	Return tile
 End Sub
@@ -457,6 +485,12 @@ Private Sub DrawData (Host As B4XView, Left As Int, Top As Int, Width As Int, He
 	tabs.Add(Array As String("people", Lang.F("Participants ({1})", mBatch.People.Size)))
 	tabs.Add(Array As String("fields", Lang.F("Fields ({1})", mBatch.Placeholders.Size)))
 	kit.AddPills(Host, Me, "Set_Tab", tabs, CurrentTab, Left, Top + 1dip, 146dip)
+	If CurrentTab = "people" And page.IsCompact Then
+		Host.AddView(kit.CreateIconButton(Me, "Add_Person", "", Theme.IC_ADD_PERSON, Theme.RowAccent, Theme.SurfaceHover, 42dip, 38dip), Left + Width - 42dip, Top, 42dip, 38dip)
+		FillPeople
+		people.Draw(Host, Left, Top + 46dip, Width, Height - 46dip, 0, 0, False)
+		Return
+	End If
 	If CurrentTab = "people" Then
 		Host.AddView(kit.CreateButton(Me, "Add_Person", "", Lang.T("Add"), Theme.IC_ADD_PERSON, "soft", 112dip, 38dip), Left + Width - 112dip, Top, 112dip, 38dip)
 		FillPeople
@@ -481,8 +515,8 @@ Private Sub FillPeople
 	people.AddFilterEmpty("repeated", Theme.IC_OK, Lang.T("No repeated names"), Lang.T("Each name appears only once on the list."))
 	people.Columns.Clear
 	people.Columns.Add(Array As String(mBatch.TitleOf(first), 44))
-	people.Columns.Add(Array As String(mBatch.TitleOf(second), 30))
-	people.Columns.Add(Array As String(Lang.T("State"), 26))
+	people.Columns.Add(Array As String(mBatch.TitleOf(second), 30, "wide"))
+	people.Columns.Add(Array As String(Lang.T("State"), 30))
 	people.Buttons.Clear
 	people.Buttons.Add(Array As String("edit", Theme.IC_EDIT, Lang.T("Edit participant")))
 	people.Buttons.Add(Array As String("delete", Theme.IC_TRASH, Lang.T("Remove")))
@@ -584,7 +618,9 @@ Private Sub DrawFields (Content As B4XView, Left As Int, Width As Int) As Int
 	Dim x2 As Int = 18dip + w1
 	Dim x3 As Int = x2 + w2 + 14dip
 	Dim w3 As Int = Width - x3 - 18dip
-	c.AddView(kit.CreateLabel(Lang.T("The template expects"), 13, Theme.TextMuted, True, "CENTER", "LEFT"), 18dip, 6dip, w1, 32dip)
+	Dim firstTitle As String = Lang.T("The template expects")
+	If page.IsCompact Then firstTitle = Lang.T("Field")
+	c.AddView(kit.CreateLabel(firstTitle, 13, Theme.TextMuted, True, "CENTER", "LEFT"), 18dip, 6dip, w1, 32dip)
 	c.AddView(kit.CreateLabel(Lang.T("Comes from"), 13, Theme.TextMuted, True, "CENTER", "LEFT"), x2, 6dip, w2, 32dip)
 	c.AddView(kit.CreateLabel(Lang.T("Value"), 13, Theme.TextMuted, True, "CENTER", "LEFT"), x3, 6dip, w3, 32dip)
 	For i = 0 To count - 1
@@ -729,15 +765,15 @@ Private Sub OutputFormat As String
 End Sub
 
 Private Sub CanMakePdf As Boolean
-	#If B4J
 	Return pdf.CanConvert(mBatch.TemplateFormat)
-	#Else
-	Return False
-	#End If
 End Sub
 
 'One card with four lines, always visible without scrolling.
 Private Sub DrawOutput (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int, HostWidth As Int)
+	If page.IsCompact Then
+		DrawOutputPhone(Host, Left, Top, Width, Height)
+		Return
+	End If
 	Dim c As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
 	Host.AddView(c, Left, Top, Width, 300dip)
 	Dim x As Int = 150dip
@@ -784,6 +820,47 @@ Private Sub DrawOutput (Host As B4XView, Left As Int, Top As Int, Width As Int, 
 	UpdateExample
 End Sub
 
+'The same choices, one below the other.
+Private Sub DrawOutputPhone (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int)
+	Dim c As B4XView = kit.CreatePanel(Theme.CLEAR)
+	Dim w As Int = Width - 36dip
+	Dim program As String = TemplateLibrary.ProgramName(mBatch.TemplateFormat)
+	c.AddView(kit.CreateLabel(Lang.T("Format"), 14, Theme.TextMain, True, "CENTER", "LEFT"), 18dip, 12dip, w, 26dip)
+	Dim first As List
+	first.Initialize
+	first.Add(Array As String("pdf", "PDF", "PDF"))
+	first.Add(Array As String("original", program, mBatch.TemplateFormat))
+	kit.AddSegments(c, Me, "Set_Format", first, OutputFormat, 18dip, 42dip, (w - 8dip) / 2, 44dip)
+	Dim second As List
+	second.Initialize
+	second.Add(Array As String("both", Lang.T("Both"), "PDF+" & mBatch.TemplateFormat))
+	second.Add(Array As String("png", "PNG", "PNG"))
+	kit.AddSegments(c, Me, "Set_Format", second, OutputFormat, 18dip, 92dip, (w - 8dip) / 2, 44dip)
+	c.AddView(kit.CreatePanel(Theme.Line), 18dip, 152dip, w, 1dip)
+	c.AddView(kit.CreateLabel(Lang.T("Save as"), 14, Theme.TextMain, True, "CENTER", "LEFT"), 18dip, 162dip, w, 26dip)
+	Dim modes As List
+	modes.Initialize
+	modes.Add(Array As String("files", Lang.T("Separate files"), Theme.IC_FILES))
+	If OutputFormat = "pdf" Then modes.Add(Array As String("single", Lang.T("A single PDF"), "PDF"))
+	modes.Add(Array As String("zip", "ZIP", "ZIP"))
+	kit.AddSegments(c, Me, "Set_Mode", modes, OutputMode, 18dip, 192dip, (w - 8dip) / modes.Size, 44dip)
+	Dim total As Int = 252dip
+	lblExample = kit.CreateLabel("", 12, Theme.TextMuted, False, "TOP", "LEFT")
+	If OutputMode <> "single" Then
+		c.AddView(kit.CreatePanel(Theme.Line), 18dip, 252dip, w, 1dip)
+		c.AddView(kit.CreateLabel(Lang.T("File names"), 14, Theme.TextMain, True, "CENTER", "LEFT"), 18dip, 262dip, w, 26dip)
+		c.AddView(kit.CreateField(Me, "Pattern_Changed", "", mBatch.NamePattern, False), 18dip, 292dip, w, 44dip)
+		c.AddView(kit.CreateDropDown(Me, "Name_Menu", "", Lang.T("Insert a field"), -1, 160dip, 40dip), 18dip, 344dip, 160dip, 40dip)
+		c.AddView(lblExample, 18dip, 392dip, w, 36dip)
+		total = 436dip
+	End If
+	Dim card As B4XView = kit.CreateCard(Theme.Surface, Theme.Line, 14dip)
+	Dim shown As Int = Min(total, Height)
+	Host.AddView(card, Left, Top, Width, shown)
+	card.AddView(kit.CreateScroll(c, Width - 2dip, total - 4dip), 1dip, 2dip, Width - 2dip, shown - 4dip)
+	UpdateExample
+End Sub
+
 Private Sub DrawTitle (Card As B4XView, Index As Int, Width As Int, Title As String)
 	If Index > 0 Then Card.AddView(kit.CreatePanel(Theme.Line), 18dip, Index * 70dip, Width - 36dip, 1dip)
 	Card.AddView(kit.CreateLabel(Title, 14, Theme.TextMain, True, "CENTER", "LEFT"), 18dip, Index * 70dip, 126dip, 70dip)
@@ -799,10 +876,8 @@ End Sub
 Private Sub Set_Format (Value As Object)
 	Dim wanted As String = Value
 	If wanted <> "original" And CanMakePdf = False Then
-		#If B4J
 		page.AskEdge
 		Return
-		#End If
 	End If
 	Database.SaveSetting("output_format", Value)
 	page.Redraw
@@ -868,16 +943,13 @@ Private Sub Generate_All (Value As Object)
 	If Generating Then Return
 	Dim problem As String = ObstacleOf(CurrentStep)
 	If problem <> "" Then
-		#If B4J
 		If CurrentStep = 3 Then
 			page.AskEdge
 			Return
 		End If
-		#End If
 		page.ShowToast(problem)
 		Return
 	End If
-	#If B4J
 	Dim drawn As Boolean = pdf.IsOwn(mBatch.TemplateFormat)
 	If OutputFormat = "png" Then drawn = (mBatch.TemplateFormat <> "HTML")
 	If OutputFormat <> "original" And drawn And "sure" <> Value Then
@@ -890,7 +962,6 @@ Private Sub Generate_All (Value As Object)
 			Return
 		End If
 	End If
-	#End If
 	Try
 		mBatch.StartGeneration(OutputFormat)
 		Generating = True
@@ -940,7 +1011,6 @@ Private Sub Generate_Next
 		FinishNow
 		Return
 	End If
-	#If B4J
 	Phase = "pdf"
 	Position = 0
 	ShowProgress
@@ -949,7 +1019,6 @@ Private Sub Generate_Next
 	Else
 		pdf.Convert(mBatch.WorkFiles, mBatch.TemplateFormat, TemplateLibrary.CacheFolder)
 	End If
-	#End If
 End Sub
 
 Private Sub ShowProgress
@@ -967,9 +1036,7 @@ Private Sub Pdf_Finished (Done As Int)
 	If Stopping Then
 		StopNow(Lang.T("Generation cancelled."))
 	Else If OutputMode = "single" And Done > 0 Then
-		#If B4J
 		pdf.Join(mBatch.WorkPdfs, mBatch.SinglePdf)
-		#End If
 	Else If OutputMode = "single" Then
 		StopNow(Lang.T("The PDF could not be created. Choose the other format or try again."))
 	Else
@@ -1014,8 +1081,6 @@ End Sub
 
 Private Sub Stop_Generating (Value As Object)
 	Stopping = True
-	#If B4J
 	If Phase = "pdf" Then pdf.Cancel
-	#End If
 End Sub
 #End Region

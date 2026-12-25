@@ -28,7 +28,7 @@ Sub Class_Globals
 	Private pnlBody As B4XView
 	Private Marks As List
 
-	'Array As String(title, weight)
+	'Array As String(title, weight), or Array As String(title, weight, "wide") to leave the column out on narrow screens
 	Public Columns As List
 	'Array As String(value, text). The first one shows everything.
 	Public Filters As List
@@ -238,6 +238,8 @@ End Sub
 'Pills: filters always visible, in the second line if they do not fit; otherwise a drop-down button.
 Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height As Int, LeftUsed As Int, RightUsed As Int, Pills As Boolean)
 	Find
+	'On a phone the filters open from one button
+	Dim showPills As Boolean = (Pills And page.IsCompact = False)
 	Dim barHeight As Int = 48dip
 	If Items.Size = 0 Then
 		'Nothing to search or filter
@@ -250,11 +252,11 @@ Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height 
 	Dim pillWidth As Int = 98dip
 	Dim pillsWidth As Int = Filters.Size * (pillWidth + 8dip)
 	Dim filterWidth As Int = 0
-	If Filters.Size > 0 And Pills = False Then filterWidth = 158dip
-	If Pills And free - pillsWidth >= 200dip Then filterWidth = pillsWidth
+	If Filters.Size > 0 And showPills = False Then filterWidth = 158dip
+	If showPills And free - pillsWidth >= 200dip Then filterWidth = pillsWidth
 	Dim searchWidth As Int = Min(300dip, free - filterWidth - 8dip)
 	DrawSearch(Host, x, Top, searchWidth)
-	If Pills = False Then
+	If showPills = False Then
 		If Filters.Size > 0 Then
 			Dim text As String = Lang.T("Filter")
 			For i = 0 To Filters.Size - 1
@@ -371,7 +373,7 @@ Private Sub DrawBody
 	Else
 		Dim one As Map = Shown.Get(0)
 		RowHeight = 52dip
-		If one.ContainsKey("sub") Then RowHeight = 64dip
+		If one.ContainsKey("sub") Or page.IsCompact Then RowHeight = 64dip
 		For i = 0 To count - 1
 			DrawRow(content, i, Shown.Get(i), i * RowHeight, width)
 		Next
@@ -423,9 +425,19 @@ Private Sub DrawRow (Content As B4XView, Index As Int, Item As Map, Top As Int, 
 		End If
 		'Added to the row, so a click on the text is a click on the row
 		Dim hasSub As Boolean = (c = 0 And Item.ContainsKey("sub"))
-		If hasSub Then
+		If w = 0 Then
+			If c = Columns.Size - 1 And Item.ContainsKey("sub") = False Then
+				Dim below As B4XView = OneLine(cells(c), color, False)
+				below.TextSize = 13
+				Dim start As Int = places(0)
+				If format <> "" Then start = start + 38dip
+				row.AddView(below, start - 6dip, 31dip, places(0) + places(1) - start - 8dip, 22dip)
+			End If
+		Else If hasSub Then
 			row.AddView(OneLine(cells(c), color, True), x - 6dip, 7dip, w - 8dip, 24dip)
 			DrawSub(Content, Item, x, Top + 32dip, w)
+		Else If page.IsCompact Then
+			row.AddView(OneLine(cells(c), color, True), x - 6dip, 7dip, w - 8dip, 24dip)
 		Else
 			row.AddView(OneLine(cells(c), color, c = 0), x - 6dip, 0, w - 8dip, RowHeight - 4dip)
 		End If
@@ -469,6 +481,12 @@ Private Sub OneLine (Text As String, Color As Int, Strong As Boolean) As B4XView
 	Dim jo As JavaObject = x
 	jo.RunMethod("setWrapText", Array(False))
 	If Text.Length > 26 Then kit.Tip(x, Text)
+	#Else
+	Dim jo As JavaObject = x
+	jo.RunMethod("setSingleLine", Array(True))
+	Dim cut As JavaObject
+	cut.InitializeStatic("android.text.TextUtils$TruncateAt")
+	jo.RunMethod("setEllipsize", Array(cut.GetField("END")))
 	#End If
 	Return x
 End Sub
@@ -479,14 +497,24 @@ Private Sub ColumnPlaces (Width As Int) As Int()
 	Dim x As Int = 18dip
 	If CanPick Then x = 54dip
 	Dim free As Int = Width - x - 26dip - Buttons.Size * 38dip
+	Dim total As Double = 0
 	For c = 0 To Columns.Size - 1
-		Dim column() As String = Columns.Get(c)
-		Dim weight As Double = column(1)
+		total = total + WeightOf(c)
+	Next
+	For c = 0 To Columns.Size - 1
+		Dim weight As Double = WeightOf(c) * 100 / total
 		result(c * 2) = x
 		result(c * 2 + 1) = free * weight / 100
 		x = x + free * weight / 100
 	Next
 	Return result
+End Sub
+
+'0 if the column is not shown. On narrow screens only the first one is, with the last one below it.
+Private Sub WeightOf (Index As Int) As Double
+	Dim column() As String = Columns.Get(Index)
+	If Index > 0 And page.IsCompact Then Return 0
+	Return column(1)
 End Sub
 
 Private Sub DrawMark (Content As B4XView, Index As Int, Item As Map, Left As Int, Top As Int, Side As Int)
@@ -543,7 +571,7 @@ Private Sub DrawHead
 			Dim places() As Int = ColumnPlaces(width)
 			For c = 0 To Columns.Size - 1
 				Dim column() As String = Columns.Get(c)
-				pnlHead.AddView(kit.CreateLabel(column(0), 13, Theme.TextMuted, True, "CENTER", "LEFT"), places(c * 2), 0, places(c * 2 + 1) - 8dip, 46dip)
+				If places(c * 2 + 1) > 0 Then pnlHead.AddView(kit.CreateLabel(column(0), 13, Theme.TextMuted, True, "CENTER", "LEFT"), places(c * 2), 0, places(c * 2 + 1) - 8dip, 46dip)
 			Next
 		Else If CanPick And available > 0 Then
 			pnlHead.AddView(kit.CreateLabel(Lang.T("Tick all"), 13, Theme.TextMuted, True, "CENTER", "LEFT"), 50dip, 0, 200dip, 46dip)
@@ -551,7 +579,9 @@ Private Sub DrawHead
 		Return
 	End If
 
-	pnlHead.AddView(kit.CreateLabel(Lang.F2("{1} of {2} ticked", n, available), 13, Theme.TextMain, True, "CENTER", "LEFT"), 52dip, 0, 150dip, 46dip)
+	Dim countText As String = Lang.F2("{1} of {2} ticked", n, available)
+	If page.IsCompact Then countText = n & "/" & available
+	pnlHead.AddView(kit.CreateLabel(countText, 13, Theme.TextMain, True, "CENTER", "LEFT"), 52dip, 0, 150dip, 46dip)
 	Dim right As Int = width - 10dip
 	For a = Actions.Size - 1 To 0 Step -1
 		Dim item() As String = Actions.Get(a)
@@ -561,7 +591,7 @@ Private Sub DrawHead
 		right = right - 8dip
 	Next
 	'As in Windows: inverting only makes sense with part of the list ticked
-	If n < available Then
+	If n < available And page.IsCompact = False Then
 		right = right - 104dip
 		pnlHead.AddView(kit.CreateButton(Me, "Invert_All", "", Lang.T("Invert"), Theme.IC_INVERT, "outline", 104dip, 34dip), right, 6dip, 104dip, 34dip)
 	End If

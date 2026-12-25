@@ -101,7 +101,8 @@ Module8=|relative|..\DocumentStore
 Module9=|relative|..\Engine
 NumberOfFiles=32
 NumberOfLibraries=5
-NumberOfModules=29
+Module30=|relative|..\PdfJoiner
+NumberOfModules=30
 Version=10.7
 @EndOfDesignText@
 #Region Project Attributes 

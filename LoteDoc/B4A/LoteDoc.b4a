@@ -1,26 +1,42 @@
 ﻿Build1=Default,mz.lotedoc.app
-File10=lang_pt.txt
-File11=lotedoc.png
-File12=mainpage.bal
-File13=mencao_honrosa.pptx
-File14=thumb_carta_convite.png
-File15=thumb_certificado_formacao.png
-File16=thumb_certificado_orador.png
-File17=thumb_certificado_participacao.png
-File18=thumb_comunicado.png
-File19=thumb_convite_cerimonia.png
-File1=carta_convite.docx
-File20=thumb_cracha_participante.png
-File21=thumb_declaracao_presenca.png
-File22=thumb_mencao_honrosa.png
-File2=certificado_formacao.html
-File3=certificado_orador.pptx
-File4=certificado_participacao.pptx
-File5=comunicado.docx
-File6=convite_cerimonia.html
-File7=cracha_participante.html
-File8=declaracao_presenca.docx
-File9=icons.png
+File10=certificado_formacao.html
+File11=certificado_orador.pptx
+File12=certificado_participacao.pptx
+File13=comunicado.docx
+File14=convite_cerimonia.html
+File15=cracha_participante.html
+File16=declaracao_presenca.docx
+File17=icons.png
+File18=lang_pt.txt
+File19=liberationsans_bold.ttf
+File1=caladea_bold.ttf
+File20=liberationsans_bolditalic.ttf
+File21=liberationsans_italic.ttf
+File22=liberationsans_regular.ttf
+File23=liberationserif_bold.ttf
+File24=liberationserif_bolditalic.ttf
+File25=liberationserif_italic.ttf
+File26=liberationserif_regular.ttf
+File27=lotedoc.png
+File28=mainpage.bal
+File29=mencao_honrosa.pptx
+File2=caladea_bolditalic.ttf
+File30=thumb_carta_convite.png
+File31=thumb_certificado_formacao.png
+File32=thumb_certificado_orador.png
+File33=thumb_certificado_participacao.png
+File34=thumb_comunicado.png
+File35=thumb_convite_cerimonia.png
+File36=thumb_cracha_participante.png
+File37=thumb_declaracao_presenca.png
+File38=thumb_mencao_honrosa.png
+File3=caladea_italic.ttf
+File4=caladea_regular.ttf
+File5=carlito_bold.ttf
+File6=carlito_bolditalic.ttf
+File7=carlito_italic.ttf
+File8=carlito_regular.ttf
+File9=carta_convite.docx
 FileGroup10=Default Group
 FileGroup11=Default Group
 FileGroup12=Default Group
@@ -35,7 +51,23 @@ FileGroup1=Default Group
 FileGroup20=Default Group
 FileGroup21=Default Group
 FileGroup22=Default Group
+FileGroup23=Default Group
+FileGroup24=Default Group
+FileGroup25=Default Group
+FileGroup26=Default Group
+FileGroup27=Default Group
+FileGroup28=Default Group
+FileGroup29=Default Group
 FileGroup2=Default Group
+FileGroup30=Default Group
+FileGroup31=Default Group
+FileGroup32=Default Group
+FileGroup33=Default Group
+FileGroup34=Default Group
+FileGroup35=Default Group
+FileGroup36=Default Group
+FileGroup37=Default Group
+FileGroup38=Default Group
 FileGroup3=Default Group
 FileGroup4=Default Group
 FileGroup5=Default Group
@@ -48,23 +80,27 @@ Library1=core
 Library2=b4xpages
 Library3=sql
 Library4=javaobject
-ManifestCode='This code will be applied to the manifest file during compilation.~\n~'You do not need to modify it in most cases.~\n~'See this link for for more information: https://www.b4x.com/forum/showthread.php?p=78136~\n~AddManifestText(~\n~<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="36"/>~\n~<supports-screens android:largeScreens="true" ~\n~    android:normalScreens="true" ~\n~    android:smallScreens="true" ~\n~    android:anyDensity="true"/>)~\n~SetApplicationAttribute(android:icon, "@drawable/icon")~\n~SetApplicationAttribute(android:label, "$LABEL$")~\n~CreateResourceFromFile(Macro, Themes.LightTheme)~\n~'End of default text.~\n~
-Module10=|relative|..\PrintJob
-Module11=|relative|..\SecAbout
-Module12=|relative|..\SecBatch
-Module13=|relative|..\SecDocuments
-Module14=|relative|..\SecDrafts
-Module15=|relative|..\SecEditor
-Module16=|relative|..\SecHistory
-Module17=|relative|..\SecHome
-Module18=|relative|..\SecSettings
-Module19=|relative|..\SecTemplates
+ManifestCode='This code will be applied to the manifest file during compilation.~\n~'You do not need to modify it in most cases.~\n~'See this link for for more information: https://www.b4x.com/forum/showthread.php?p=78136~\n~AddManifestText(~\n~<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>~\n~<supports-screens android:largeScreens="true" ~\n~    android:normalScreens="true" ~\n~    android:smallScreens="true" ~\n~    android:anyDensity="true"/>)~\n~SetApplicationAttribute(android:icon, "@mipmap/ic_launcher")~\n~SetApplicationAttribute(android:label, "$LABEL$")~\n~CreateResourceFromFile(Macro, Themes.LightTheme)~\n~'End of default text.~\n~'The app that the user chooses may read the document that was opened or shared~\n~AddApplicationText(<provider android:name="$PACKAGE$.phonetools$Files" android:authorities="$PACKAGE$.files" android:exported="false" android:grantUriPermissions="true"/>)~\n~'The field being typed stays above the keyboard~\n~SetActivityAttribute(main, android:windowSoftInputMode, adjustPan)~\n~
+Module10=|relative|..\PdfJoiner
+Module11=|relative|..\PinLock
+Module12=|relative|..\PrintJob
+Module13=|relative|..\SecAbout
+Module14=|relative|..\SecBatch
+Module15=|relative|..\SecDocuments
+Module16=|relative|..\SecDrafts
+Module17=|relative|..\SecEditor
+Module18=|relative|..\SecHistory
+Module19=|relative|..\SecHome
 Module1=|relative|..\B4XMainPage
-Module20=|relative|..\SecTrash
-Module21=|relative|..\TemplateCards
-Module22=|relative|..\TemplateLibrary
-Module23=|relative|..\Theme
-Module24=|relative|..\UIKit
+Module20=|relative|..\SecSettings
+Module21=|relative|..\SecTemplates
+Module22=|relative|..\SecTrash
+Module23=|relative|..\TemplateCards
+Module24=|relative|..\TemplateLibrary
+Module25=|relative|..\Theme
+Module26=|relative|..\UIKit
+Module27=PdfTools
+Module28=PhoneTools
 Module2=|relative|..\Batch
 Module3=|relative|..\DataList
 Module4=|relative|..\Database
@@ -72,24 +108,26 @@ Module5=|relative|..\DeliveryList
 Module6=|relative|..\DocumentStore
 Module7=|relative|..\Engine
 Module8=|relative|..\Lang
-Module9=|relative|..\PinLock
-NumberOfFiles=22
+Module9=|relative|..\OfficePages
+NumberOfFiles=38
 NumberOfLibraries=4
-NumberOfModules=24
+NumberOfModules=28
 Version=10.6
 @EndOfDesignText@
 #Region  Project Attributes 
 	#ApplicationLabel: LoteDoc
-	#VersionCode: 21
-	#VersionName: 1.0.0
+	#VersionCode: 22
+	#VersionName: 1.1.0
 	'SupportedOrientations possible values: unspecified, landscape or portrait.
 	#SupportedOrientations: portrait
 	#EdgeToEdgeOldDevices: True
+	'App icon, shared with the Assets folder of the repository
+	#AdditionalRes: ..\..\..\Assets\Icons\android\res
 #End Region
 
 #Region  Activity Attributes 
 	#FullScreen: False
-	#IncludeTitle: True
+	#IncludeTitle: False
 #End Region
 
 '#BridgeLogger: True

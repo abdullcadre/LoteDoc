@@ -4,8 +4,8 @@ ModulesStructureVersion=1
 Type=Class
 Version=9.85
 @EndOfDesignText@
-'PC only: draws the pages of PowerPoint and Word files as HTML, so that LoteDoc needs no other program to make the PDF.
-'PdfTools then prints the HTML with Edge or Chrome. Charts, SmartArt and old Windows pictures (EMF, WMF) are left out.
+'Draws the pages of PowerPoint and Word files as HTML, so that LoteDoc needs no other program to make the PDF.
+'PdfTools then prints the HTML with Edge or Chrome, or with the browser of Android. Charts, SmartArt and old Windows pictures (EMF, WMF) are left out.
 Sub Class_Globals
 	Private native As JavaObject
 End Sub
@@ -29,7 +29,16 @@ Public Sub Checker As Object
 	Return native.RunMethod("checker", Null)
 End Sub
 
+'For phones, which do not have the Office fonts. Css has the @font-face rules; the pages are arranged after they load.
+Public Sub UseFonts (Css As String)
+	native.RunMethod("useFonts", Array(Css))
+End Sub
+
 #If Java
+private static volatile String fontCss = "";
+
+public static void useFonts(String css) { fontCss = css; }
+
 //Gives the size of the first page, or null if the file could not be read
 public static java.util.function.BiFunction<java.util.List<String>, String, int[]> maker() {
 	return (from, to) -> {
@@ -78,9 +87,18 @@ private static class Pack {
 			java.util.Enumeration<? extends java.util.zip.ZipEntry> e = z.entries();
 			while (e.hasMoreElements()) {
 				java.util.zip.ZipEntry i = e.nextElement();
-				if (!i.isDirectory()) files.put(i.getName(), z.getInputStream(i).readAllBytes());
+				if (!i.isDirectory()) files.put(i.getName(), all(z.getInputStream(i)));
 			}
 		} finally { z.close(); }
+	}
+
+	//InputStream.readAllBytes is too new for many phones
+	private static byte[] all(java.io.InputStream in) throws java.io.IOException {
+		java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+		byte[] part = new byte[16384];
+		for (int n; (n = in.read(part)) > 0; ) o.write(part, 0, n);
+		in.close();
+		return o.toByteArray();
 	}
 
 	Node xml(String path) throws Exception {
@@ -88,7 +106,8 @@ private static class Pack {
 		Node n = null;
 		if (files.containsKey(path)) {
 			javax.xml.parsers.DocumentBuilderFactory f = javax.xml.parsers.DocumentBuilderFactory.newInstance();
-			f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+			//Android does not know this one, and never reads anything outside the file
+			try { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); } catch (javax.xml.parsers.ParserConfigurationException e) { }
 			n = new Node(f.newDocumentBuilder().parse(new java.io.ByteArrayInputStream(files.get(path))).getDocumentElement());
 		}
 		docs.put(path, n);
@@ -1978,9 +1997,9 @@ public static int[] write(java.util.List<String> from, String to) throws Excepti
 		}
 		body.append("</div>");
 	}
-	String html = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>-</title><style>" + CSS + (word ? Pages.CSS : "") + css + "</style></head><body>" + body + "<script>" + script(all)
+	String html = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>-</title><style>" + fontCss + CSS + (word ? Pages.CSS : "") + css + "</style></head><body>" + body + "<script>" + (fontCss.length() > 0 ? "Promise.all(Array.from(document.fonts).map(function(f){return f.load().catch(function(){})})).then(function(){" : "") + script(all)
 		+ (word ? PAGES : "document.querySelectorAll('p').forEach(tabs);document.querySelectorAll('.fit').forEach(fit);")
-		+ "var g=document.querySelectorAll('.page');if(g.length)g[g.length-1].style.breakAfter='auto';document.title=[].map.call(document.querySelectorAll('.doc'),function(d){return d.querySelectorAll('.page').length}).join(' ');</script></body></html>";
+		+ "var g=document.querySelectorAll('.page');if(g.length)g[g.length-1].style.breakAfter='auto';document.title=[].map.call(document.querySelectorAll('.doc'),function(d){return d.querySelectorAll('.page').length}).join(' ');" + (fontCss.length() > 0 ? "})" : "") + "</script></body></html>";
 	java.nio.file.Files.write(java.nio.file.Paths.get(to), html.getBytes("UTF-8"));
 	java.util.regex.Matcher m = java.util.regex.Pattern.compile("@page[^{]*\\{size:([\\d.]+)px ([\\d.]+)px").matcher(css);
 	return m.find() ? new int[] { (int) Math.round(Double.parseDouble(m.group(1))), (int) Math.round(Double.parseDouble(m.group(2))) } : new int[] { 794, 1123 };

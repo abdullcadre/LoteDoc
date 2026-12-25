@@ -52,8 +52,9 @@ Private Sub DrawCards (Host As B4XView, Width As Int) As Int
 	c = DrawCard(Host, Lang.T("Theme"), Lang.T("Colours of the app."), margin, 16dip + cardHeight, usable, cardHeight, 2 * itemWidth)
 	kit.AddSegments(c, page, "Set_Theme", themes, current, x, y, itemWidth, 44dip)
 
-	c = DrawCard(Host, Lang.T("Folder"), TemplateLibrary.FullPath(TemplateLibrary.DocumentsFolder), margin, 32dip + 2 * cardHeight, usable, cardHeight, 170dip)
+	Dim top As Int = 32dip + 2 * cardHeight
 	#If B4J
+	c = DrawCard(Host, Lang.T("Folder"), TemplateLibrary.FullPath(TemplateLibrary.DocumentsFolder), margin, top, usable, cardHeight, 170dip)
 	Dim left As Int = usable - 170dip
 	If narrow Then left = 20dip
 	c.AddView(kit.CreateButton(page, "Choose_Folder", "", Lang.T("Change folder"), Theme.IC_FOLDER, "soft", 150dip, 44dip), left, y, 150dip, 44dip)
@@ -62,12 +63,14 @@ Private Sub DrawCards (Host As B4XView, Width As Int) As Int
 	engines.Initialize
 	engines.Add(Array As String("own", "LoteDoc", Theme.IC_OK))
 	engines.Add(Array As String("auto", Lang.T("Automatic"), Theme.IC_OK))
-	c = DrawCard(Host, "PDF", Lang.T("LoteDoc needs no other program. Automatic uses LibreOffice or Office, if installed."), margin, 48dip + 3 * cardHeight, usable, cardHeight, 2 * itemWidth)
+	c = DrawCard(Host, "PDF", Lang.T("LoteDoc needs no other program. Automatic uses LibreOffice or Office, if installed."), margin, top + cardHeight + 16dip, usable, cardHeight, 2 * itemWidth)
 	kit.AddSegments(c, page, "Set_Engine", engines, Database.GetSetting("pdf_engine", "own"), x, y, itemWidth, 44dip)
+	top = top + 2 * cardHeight + 32dip
+	#End If
 
 	Dim pinText As String = Lang.T("Ask for a PIN when LoteDoc opens.")
 	If page.HasPin Then pinText = Lang.T("LoteDoc asks for the PIN when it opens.")
-	c = DrawCard(Host, "PIN", pinText, margin, 64dip + 4 * cardHeight, usable, cardHeight, 2 * itemWidth)
+	c = DrawCard(Host, "PIN", pinText, margin, top, usable, cardHeight, 2 * itemWidth)
 	If page.HasPin Then
 		c.AddView(kit.CreateButton(page, "Ask_Pin", "remove", Lang.T("Remove"), -1, "outline", itemWidth, 44dip), x, y, itemWidth, 44dip)
 		c.AddView(kit.CreateButton(page, "Ask_Pin", "set", Lang.T("Change"), Theme.IC_LOCK, "soft", itemWidth, 44dip), x + itemWidth + 8dip, y, itemWidth, 44dip)
@@ -76,14 +79,14 @@ Private Sub DrawCards (Host As B4XView, Width As Int) As Int
 		If narrow Then pinLeft = 20dip
 		c.AddView(kit.CreateButton(page, "Ask_Pin", "set", Lang.T("Set a PIN"), Theme.IC_LOCK, "soft", itemWidth, 44dip), pinLeft, y, itemWidth, 44dip)
 	End If
-
-	c = DrawCard(Host, Lang.T("Copy of your data"), Lang.T("Save everything in one file, or restore it on this or another computer."), margin, 80dip + 5 * cardHeight, usable, cardHeight, 2 * itemWidth)
+	top = top + cardHeight + 16dip
+	#If B4J
+	c = DrawCard(Host, Lang.T("Copy of your data"), Lang.T("Save everything in one file, or restore it on this or another computer."), margin, top, usable, cardHeight, 2 * itemWidth)
 	c.AddView(kit.CreateButton(page, "Choose_Backup", "", Lang.T("Restore"), Theme.IC_RESTORE, "outline", itemWidth, 44dip), x, y, itemWidth, 44dip)
 	c.AddView(kit.CreateButton(page, "Ask_Backup", "", Lang.T("Save copy"), Theme.IC_BACKUP, "soft", itemWidth, 44dip), x + itemWidth + 8dip, y, itemWidth, 44dip)
-	Return 96dip + 6 * cardHeight
-	#Else
-	Return 48dip + 3 * cardHeight
+	top = top + cardHeight + 16dip
 	#End If
+	Return top
 End Sub
 
 Private Sub DrawCard (Host As B4XView, Title As String, Text As String, Left As Int, Top As Int, Width As Int, Height As Int, Reserved As Int) As B4XView

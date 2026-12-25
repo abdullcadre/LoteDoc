@@ -39,11 +39,14 @@ Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height 
 	table.SetEmpty(Theme.IC_FILES, Lang.T("No documents"), Lang.T("The files are no longer in the folder."))
 	table.Columns.Clear
 	table.Columns.Add(Array As String(Lang.T("Document"), 78))
-	table.Columns.Add(Array As String(Lang.T("Size"), 22))
+	table.Columns.Add(Array As String(Lang.T("Size"), 22, "wide"))
 	table.Buttons.Clear
 	table.Buttons.Add(Array As String("open", Theme.IC_VIEW, Lang.T("Open")))
 	table.Buttons.Add(Array As String("menu", Theme.IC_MORE, Lang.T("Options")))
 	table.Actions.Clear
+	#If B4A
+	table.Actions.Add(Array As String("share", Lang.T("Share"), Theme.IC_SHARE))
+	#End If
 	table.Actions.Add(Array As String("print", Lang.T("Print"), Theme.IC_PRINT))
 	Dim items As List
 	items.Initialize
@@ -53,6 +56,11 @@ Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height 
 		items.Add(table.CreateItem(path, Array As String(name, SizeText(File.Size(path, ""))), "||", TemplateLibrary.FormatOf(name)))
 	Next
 	table.SetItems(items)
+	If page.IsCompact Then
+		DrawPhoneBar(Host, Left + LeftUsed, Top, Width - LeftUsed)
+		table.Draw(Host, Left, Top + 46dip, Width, Height - 46dip, 0, 0, False)
+		Return
+	End If
 	Dim used As Int = 0
 	#If B4J
 	used = 368dip
@@ -63,6 +71,30 @@ Public Sub Draw (Host As B4XView, Left As Int, Top As Int, Width As Int, Height 
 	Host.AddView(kit.CreateButton(Me, "Print_All", "", Lang.T("Print all"), Theme.IC_PRINT, "primary", 154dip, 38dip), Left + Width - 154dip, Top, 154dip, 38dip)
 	#End If
 	table.Draw(Host, Left, Top, Width, Height, LeftUsed, used, False)
+End Sub
+
+Private Sub DrawPhoneBar (Host As B4XView, Left As Int, Top As Int, Width As Int)
+	Host.AddView(kit.CreateButton(Me, "Share_All", "", Lang.T("Share"), Theme.IC_SHARE, "primary", Width - 144dip, 38dip), Left, Top, Width - 144dip, 38dip)
+	Dim icons() As Int = Array As Int(Theme.IC_FOLDER, Theme.IC_PRINT, Theme.IC_CHECKLIST)
+	Dim actions() As String = Array As String("Download_All", "Print_All", "Delivery_List")
+	For i = 0 To 2
+		Host.AddView(kit.CreateIconButton(Me, actions(i), "", icons(i), Theme.RowText, Theme.SurfaceHover, 42dip, 38dip), Left + Width - 138dip + i * 48dip, Top, 42dip, 38dip)
+	Next
+End Sub
+
+Private Sub Share_All (Value As Object)
+	page.SharePaths(Paths)
+End Sub
+
+Private Sub Download_All (Value As Object)
+	page.DownloadPaths(Paths)
+End Sub
+
+Private Sub Share_One (Path As Object)
+	Dim one As List
+	one.Initialize
+	one.Add(Path)
+	page.SharePaths(one)
 End Sub
 
 Private Sub SizeText (Bytes As Long) As String
@@ -91,13 +123,21 @@ Private Sub List_Button (Value As Object)
 	menu.Initialize
 	menu.Add(kit.MenuItem("List_Open", v(1), Lang.T("Open"), Theme.IC_VIEW))
 	menu.Add(kit.MenuItem("Print_One", v(1), Lang.T("Print"), Theme.IC_PRINT))
+	#If B4J
 	menu.Add(kit.MenuItem("Open_Location", "", Lang.T("Open folder"), Theme.IC_FOLDER))
 	menu.Add(kit.MenuItem("Copy_Path", v(1), Lang.T("Copy the file path"), Theme.IC_COPY))
+	#Else
+	menu.Add(kit.MenuItem("Share_One", v(1), Lang.T("Share"), Theme.IC_SHARE))
+	#End If
 	kit.ShowMenu(Me, menu)
 End Sub
 
 Private Sub List_Action (Action As Object)
-	page.PrintPaths(table.PickedKeys)
+	If "share" = Action Then
+		page.SharePaths(table.PickedKeys)
+	Else
+		page.PrintPaths(table.PickedKeys)
+	End If
 End Sub
 
 Private Sub Delivery_List (Value As Object)

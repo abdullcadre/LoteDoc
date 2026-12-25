@@ -25,8 +25,8 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	table.AddFilterEmpty("", Theme.IC_HIDE, Lang.T("All batches are hidden"), Lang.T("They were not deleted. Show them to open or print them."))
 	table.Columns.Clear
 	table.Columns.Add(Array As String(Lang.T("Batch"), 62))
-	table.Columns.Add(Array As String(Lang.T("Documents"), 16))
-	table.Columns.Add(Array As String(Lang.T("Date"), 22))
+	table.Columns.Add(Array As String(Lang.T("Documents"), 16, "wide"))
+	table.Columns.Add(Array As String(Lang.T("Date"), 22, "wide"))
 	table.Buttons.Clear
 	table.Buttons.Add(Array As String("print", Theme.IC_PRINT, Lang.T("Print all")))
 	table.Buttons.Add(Array As String("menu", Theme.IC_MORE, Lang.T("Options")))
@@ -53,7 +53,9 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 		If hidden = 1 Then tags = "|hidden|"
 		Dim folderText As String = Lang.T("Files not found")
 		If DocumentStore.Exists(savedAt) Then folderText = TemplateLibrary.NameOf(savedAt)
-		Dim m As Map = table.CreateItem(b.Get("id"), Array As String(b.Get("name"), b.Get("total"), DateTime.Date(created) & " " & DateTime.Time(created)), tags, DocumentStore.KindOf(savedAt, b.Get("file_name")))
+		Dim when As String = DateTime.Date(created) & " " & DateTime.Time(created)
+		If page.IsCompact Then folderText = Lang.Documents(b.Get("total")) & ", " & when
+		Dim m As Map = table.CreateItem(b.Get("id"), Array As String(b.Get("name"), b.Get("total"), when), tags, DocumentStore.KindOf(savedAt, b.Get("file_name")))
 		m.Put("sub", folderText)
 		m.Put("sub_tip", Lang.F("Open folder: {1}", TemplateLibrary.FullPath(DocumentStore.FolderOf(savedAt))))
 		items.Add(m)
@@ -71,7 +73,11 @@ Private Sub List_Open (Key As Object)
 End Sub
 
 Private Sub List_Link (Key As Object)
-	Open_Folder(Key)
+	If page.IsCompact Then
+		List_Open(Key)
+	Else
+		Open_Folder(Key)
+	End If
 End Sub
 
 Private Sub List_Changed (Value As Object)
@@ -91,9 +97,12 @@ Private Sub List_Button (Value As Object)
 	#If B4J
 	menu.Add(kit.MenuItem("Open_Folder", id, Lang.T("Open folder"), Theme.IC_FOLDER))
 	menu.Add(kit.MenuItem("Copy_Path", id, Lang.T("Copy the folder path"), Theme.IC_COPY))
+	#Else
+	menu.Add(kit.MenuItem("Share_Batch", id, Lang.T("Share"), Theme.IC_SHARE))
+	menu.Add(kit.MenuItem("Download_Batch", id, Lang.T("Save in Downloads"), Theme.IC_FOLDER))
+	#End If
 	menu.Add(kit.MenuItem("Print_Batch", id, Lang.T("Print all"), Theme.IC_PRINT))
 	menu.Add(kit.MenuItem("Delivery_List", id, Lang.T("Delivery list"), Theme.IC_CHECKLIST))
-	#End If
 	menu.Add(kit.MenuItem("Same_Template", id, Lang.T("New batch with this template"), Theme.IC_PLUS))
 	If hidden = 1 Then
 		menu.Add(kit.MenuItem("Toggle_Hidden", id, Lang.T("Show again"), Theme.IC_VIEW))
@@ -117,6 +126,16 @@ Private Sub Copy_Path (Id As Object)
 	kit.CopyText(TemplateLibrary.FullPath(DocumentStore.FolderOf(SavedAtOf(Id))))
 	page.ShowToast(Lang.T("Path copied."))
 End Sub
+
+#If B4A
+Private Sub Share_Batch (Id As Object)
+	page.SharePaths(DocumentStore.PathsOf(Id, SavedAtOf(Id)))
+End Sub
+
+Private Sub Download_Batch (Id As Object)
+	page.DownloadPaths(DocumentStore.PathsOf(Id, SavedAtOf(Id)))
+End Sub
+#End If
 
 Private Sub Print_Batch (Id As Object)
 	page.PrintPaths(DocumentStore.PathsOf(Id, SavedAtOf(Id)))

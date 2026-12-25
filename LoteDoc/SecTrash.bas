@@ -28,8 +28,8 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	table.AddFilterEmpty("draft", Theme.IC_DRAFTS, Lang.T("No deleted drafts"), Lang.T("The drafts you delete come here."))
 	table.Columns.Clear
 	table.Columns.Add(Array As String(Lang.T("Name"), 50))
-	table.Columns.Add(Array As String(Lang.T("Type"), 24))
-	table.Columns.Add(Array As String(Lang.T("Deleted on"), 26))
+	table.Columns.Add(Array As String(Lang.T("Type"), 24, "wide"))
+	table.Columns.Add(Array As String(Lang.T("Deleted on"), 26, "wide"))
 	table.Buttons.Clear
 	table.Buttons.Add(Array As String("restore", Theme.IC_RESTORE, Lang.T("Restore")))
 	table.Buttons.Add(Array As String("purge", Theme.IC_TRASH, Lang.T("Delete for good")))

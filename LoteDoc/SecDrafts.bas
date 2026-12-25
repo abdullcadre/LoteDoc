@@ -24,9 +24,9 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	table.SetEmptyButton(page, "New_Batch", "", Lang.T("New batch"), Theme.IC_PLUS)
 	table.Columns.Clear
 	table.Columns.Add(Array As String(Lang.T("Draft"), 36))
-	table.Columns.Add(Array As String(Lang.T("Template"), 28))
-	table.Columns.Add(Array As String(Lang.T("People"), 14))
-	table.Columns.Add(Array As String(Lang.T("Saved on"), 22))
+	table.Columns.Add(Array As String(Lang.T("Template"), 28, "wide"))
+	table.Columns.Add(Array As String(Lang.T("People"), 14, "wide"))
+	table.Columns.Add(Array As String(Lang.T("Saved on"), 22, "wide"))
 	table.Buttons.Clear
 	table.Buttons.Add(Array As String("open", Theme.IC_PLAY, Lang.T("Continue")))
 	table.Buttons.Add(Array As String("menu", Theme.IC_MORE, Lang.T("Options")))

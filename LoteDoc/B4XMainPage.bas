@@ -39,9 +39,12 @@ Sub Class_Globals
 	Private pnlLock As B4XView
 	Private ThumbPlaces As Map
 	Private ThumbAsked As Map
-	#If B4J
 	Private pdf As PdfTools
+	#If B4J
 	Private Backup As BackupTool
+	#Else
+	Private Phone1 As PhoneTools
+	Private PickKind As String
 	#End If
 	Private mEngine As Engine
 	Private mBatch As Batch
@@ -95,9 +98,12 @@ Private Sub B4XPage_Created (Root1 As B4XView)
 	Locked = Pin.IsSet
 	ThumbPlaces.Initialize
 	ThumbAsked.Initialize
-	#If B4J
 	pdf.Initialize(Me)
+	#If B4J
 	Backup.Initialize(Me)
+	#Else
+	Phone1.Initialize(Me)
+	kit.SetOwner(Me)
 	#End If
 	SectionDocuments.Initialize(kit, Me)
 	SectionTemplates.Initialize(kit, Me, cards)
@@ -121,6 +127,9 @@ End Sub
 Private Sub CreateFrame
 	Root.RemoveAllViews
 	Root.Color = Theme.Background
+	#If B4A
+	Phone1.SetBars(Theme.SideBack, Theme.Dark)
+	#End If
 	kit.SetRoot(Root)
 	pnlContent = kit.CreatePanel(Theme.CLEAR)
 	Root.AddView(pnlContent, 0, 0, 100dip, 100dip)
@@ -289,6 +298,11 @@ Private Sub TotalOf (Key As String) As String
 	Return n
 End Sub
 
+'Narrow screen, such as a phone.
+Public Sub IsCompact As Boolean
+	Return Compact
+End Sub
+
 Public Sub ContentMargin As Int
 	If Compact Then Return 16dip
 	Return 28dip
@@ -426,6 +440,10 @@ Public Sub ShowBusy (Text As String)
 	ToastNumber = ToastNumber + 1
 End Sub
 
+Public Sub HideToast
+	pnlToast.Visible = False
+End Sub
+
 'Short message at the bottom of the window, which goes away by itself.
 Public Sub ShowToast (Text As String)
 	lblToast.Text = Text
@@ -461,9 +479,7 @@ Public Sub Redraw
 		Case "batch"
 			SectionBatch.Show(pnlContent, w, h)
 		Case "templates"
-			#If B4J
 			pdf.Warm(TemplateLibrary.CacheFolder)
-			#End If
 			SectionTemplates.Show(pnlContent, w, h)
 		Case "editor"
 			SectionEditor.Show(pnlContent, w, h)
@@ -545,19 +561,31 @@ Public Sub OpenDocuments (Id As Int)
 End Sub
 
 Public Sub MakeDeliveryList (BatchId As Int, SavedAt As String)
-	#If B4J
 	If BatchId = 0 Then
 		ShowToast(Lang.T("This batch has no list of people."))
 	Else
 		Lists.Create(BatchId, SavedAt)
 	End If
+End Sub
+
+Public Sub SharePaths (Paths As List)
+	#If B4A
+	If Paths.Size = 0 Then
+		ShowToast(Lang.T("The files are no longer in the folder."))
+		Return
+	End If
+	Phone1.Share(Paths)
+	#End If
+End Sub
+
+Public Sub DownloadPaths (Paths As List)
+	#If B4A
+	Phone1.Download(Paths)
 	#End If
 End Sub
 
 Public Sub PrintPaths (Paths As List)
-	#If B4J
 	Printer.Start(Paths)
-	#End If
 End Sub
 
 'Adds the picture of a template. If it does not exist yet, shows the icon while it is made.
@@ -573,13 +601,10 @@ Public Sub TemplatePicture (Parent As B4XView, Template As Map, Width As Int, He
 	Else
 		Dim side As Int = Min(64dip, Height - 2 * gap)
 		Parent.AddView(kit.CreateFormatIcon(Template.Get("format"), side), (Width - side) / 2, (Height - side) / 2, side, side)
-		#If B4J
 		RequestPicture(Parent, Template, Width, Height)
-		#End If
 	End If
 End Sub
 
-#If B4J
 Private Sub RequestPicture (Parent As B4XView, Template As Map, Width As Int, Height As Int)
 	Dim id As Int = Template.Get("id")
 	Dim place As Map
@@ -615,7 +640,6 @@ End Sub
 
 Private Sub Pdf_Joined (Path As String)
 End Sub
-#End If
 
 Public Sub OpenSection (Key As String)
 	If CurrentSection = "editor" And SectionEditor.HasChanges Then
@@ -791,22 +815,87 @@ Public Sub ChooseFile (Kind As String)
 	chooser.Title = description
 	chooser.SetExtensionFilter(description, types)
 	Dim path As String = chooser.ShowOpen(B4XPages.GetNativeParent(Me))
-	If path = "" Then Return
-	If wanted = "import" Then
-		TemplateLibrary.ImportTemplate(File.GetFileParent(path), File.GetName(path))
+	If path <> "" Then UseChosen(wanted, File.GetFileParent(path), File.GetName(path))
+	#Else
+	If SectionBatch.IsGenerating Then Return
+	PickKind = Kind
+	Phone1.Pick(TemplateLibrary.NewWorkFolder)
+	#End If
+End Sub
+
+Private Sub UseChosen (Wanted As String, Folder As String, FileName As String)
+	If Wanted = "import" Then
+		TemplateLibrary.ImportTemplate(Folder, FileName)
 		Redraw
 		ShowToast(Lang.T("Template added to the library."))
 		Return
 	End If
-	ReceiveFile(File.GetFileParent(path), File.GetName(path))
+	ReceiveFile(Folder, FileName)
 	Dim problem As String = mBatch.ErrorText
 	CurrentSection = "batch"
 	Redraw
 	If problem <> "" Then ShowToast(problem)
-	#Else
-	ShowToast(Lang.T("Choosing files on the phone arrives in a later version."))
-	#End If
 End Sub
+
+#If B4A
+#Region Phone
+Private Sub File_Picked (Folder As String, FileName As String)
+	If FileName = "" Then Return
+	Dim format As String = TemplateLibrary.FormatOf(FileName)
+	Dim isTemplate As Boolean = (format = "PPTX" Or format = "DOCX" Or format = "HTML")
+	Dim good As Boolean = (isTemplate Or format = "XLSX")
+	If PickKind = "excel" Then good = (format = "XLSX")
+	If PickKind = "import" Or PickKind = "template" Then good = isTemplate
+	If good Then
+		UseChosen(PickKind, Folder, FileName)
+	Else If PickKind = "excel" Then
+		ShowToast(Lang.T("Choose an Excel file (.xlsx)."))
+	Else
+		ShowToast(Lang.T("Only PPTX, DOCX, HTML and XLSX files are accepted."))
+	End If
+End Sub
+
+Private Sub Files_Saved (Count As Int)
+	If Count > 0 Then
+		ShowToast(Lang.F("Saved in Downloads, in the LoteDoc folder: {1}.", Lang.Documents(Count)))
+	Else
+		ShowToast(Lang.T("The files could not be saved. Use Share instead."))
+	End If
+End Sub
+
+Private Sub Open_File (Path As Object)
+	If Phone1.Open(Path) = False Then ShowToast(Lang.T("There is no app on this phone for this kind of file."))
+End Sub
+
+Private Sub Copy_Text (Text As Object)
+	Phone1.CopyText(Text)
+End Sub
+
+Public Sub PrintFile (Path As String)
+	Phone1.PrintPdf(Path, "LoteDoc")
+End Sub
+
+'The Back button of the phone: closes what is open, then goes to Home, and only then leaves.
+Private Sub B4XPage_CloseRequest As ResumableSub
+	If kit.CloseMenu Then Return False
+	If pnlDialog.IsInitialized Then
+		CloseDialog
+		Return False
+	End If
+	If MenuOpen Then
+		ShowSide(False)
+		Return False
+	End If
+	If Locked Or CurrentSection = "home" Then Return True
+	If CurrentSection = "documents" Then
+		OpenSection("history")
+	Else
+		OpenSection("home")
+	End If
+	Return False
+End Sub
+#End Region
+#End If
 
 #If B4J
 Private Sub Choose_Folder (Value As Object)
@@ -978,9 +1067,7 @@ End Sub
 
 Private Sub Set_Engine (Name As Object)
 	Database.SaveSetting("pdf_engine", Name)
-	#If B4J
 	pdf.Initialize(Me)
-	#End If
 	Redraw
 End Sub
 

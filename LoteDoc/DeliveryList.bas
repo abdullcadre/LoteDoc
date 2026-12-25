@@ -10,9 +10,7 @@ Sub Class_Globals
 	Private kit As UIKit
 	Private page As B4XMainPage
 	Private mEngine As Engine
-	#If B4J
 	Private pdf As PdfTools
-	#End If
 	Private Busy As Boolean
 	Private WorkFolder As String
 	Private Target As String
@@ -22,12 +20,9 @@ Public Sub Initialize (mKit As UIKit, mPage As B4XMainPage)
 	kit = mKit
 	page = mPage
 	mEngine.Initialize
-	#If B4J
 	pdf.Initialize(Me)
-	#End If
 End Sub
 
-#If B4J
 'SavedAt: folder, ZIP or single PDF of the batch.
 Public Sub Create (BatchId As Int, SavedAt As String)
 	If Busy Then Return
@@ -65,12 +60,13 @@ Private Sub PageOf (Title As String, People As List) As String
 	Dim first As Map = values.Get(0)
 	Dim sb As StringBuilder
 	sb.Initialize
+	'The pages are made here, so that the PC and the phone give the same
 	sb.Append($"<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>Lista de entrega</title><style>"$)
-	sb.Append($"@page{size:A4;margin:16mm 14mm 18mm;@bottom-right{content:counter(page) " / " counter(pages);font:9pt 'Segoe UI',Arial,sans-serif;color:#555}}"$)
-	sb.Append("body{font:10.5pt 'Segoe UI',Arial,sans-serif;color:#1c1c20;margin:0}h1{font-size:17pt;margin:0 0 1mm}p{margin:0 0 1mm}.muted{color:#555}")
-	sb.Append("table{width:100%;border-collapse:collapse;margin-top:6mm}th,td{border:.3mm solid #9a9aa5;padding:1.5mm 2mm;text-align:left;vertical-align:middle}")
-	sb.Append("th{background:#efeff4;font-size:9.5pt}thead{display:table-header-group}tr{break-inside:avoid;height:10mm}thead tr{height:8mm}.n{width:8mm;text-align:right}.r{white-space:nowrap}.m{width:52mm}.s{width:46mm}.d{width:22mm}")
-	sb.Append(".end{margin-top:14mm;display:flex;gap:12mm;break-inside:avoid}.end div{flex:1;border-top:.3mm solid #1c1c20;padding-top:1.5mm}</style></head><body>")
+	sb.Append("@page{size:A4;margin:0}body{font:14px Calibri,Arial,sans-serif;color:#1c1c20;margin:0}h1{font-size:23px;margin:0 0 4px}p{margin:0 0 4px}.muted{color:#555}")
+	sb.Append(".page{position:relative;box-sizing:border-box;width:794px;height:1123px;padding:60px 53px 70px;overflow:hidden;break-after:page}.page:last-of-type{break-after:auto}.foot{position:absolute;right:53px;bottom:36px;color:#555;font-size:12px}")
+	sb.Append("table{width:100%;border-collapse:collapse;margin-top:22px}.next table{margin-top:0}th,td{border:1px solid #9a9aa5;padding:5px 8px;text-align:left;vertical-align:middle}")
+	sb.Append("th{background:#efeff4;font-size:13px}tr{height:38px}thead tr{height:30px}.n{width:24px;text-align:right}.m{width:190px}.r{white-space:nowrap}.s{width:170px}.d{width:76px}")
+	sb.Append($".end{margin-top:52px;display:flex;gap:45px}.end div{flex:1;border-top:1px solid #1c1c20;padding-top:5px}</style></head><body data-pages="1"><div class="page">"$)
 	Dim institution As String = first.GetDefault("instituicao", "")
 	If institution <> "" Then sb.Append($"<p class="muted">"$).Append(Clean(institution)).Append("</p>")
 	sb.Append("<h1>Lista de entrega</h1><p>").Append(Clean(Title)).Append($"</p><p class="muted">"$).Append(mEngine.LongDate(DateTime.Now)).Append(" · Total: ").Append(People.Size).Append("</p>")
@@ -88,7 +84,13 @@ Private Sub PageOf (Title As String, People As List) As String
 		If hasNumber Then sb.Append($"<td class="r">"$).Append(Clean(person.Get("number"))).Append("</td>")
 		sb.Append("<td></td><td></td></tr>")
 	Next
-	sb.Append($"</tbody></table><div class="end"><div>Responsável pela entrega</div><div>Data</div></div></body></html>"$)
+	sb.Append($"</tbody></table><div class="end"><div>Responsável pela entrega</div><div>Data</div></div><div class="foot"></div></div>"$)
+	'What does not fit goes to another page, with the headings
+	sb.Append("<script>(function(){var p=document.querySelector('.page'),end=p.querySelector('.end'),max=1123-70;function low(e){return e.getBoundingClientRect().bottom-p.getBoundingClientRect().top}")
+	sb.Append("function more(){var n=p.cloneNode(true);n.classList.add('next');Array.from(n.children).forEach(function(c){if(c.className!='foot'&&c.tagName!='TABLE')c.remove()});n.querySelector('tbody').textContent='';p.after(n);return n}")
+	sb.Append("var rows=Array.from(p.querySelectorAll('tbody tr'));rows.forEach(function(r){r.remove()});rows.forEach(function(r){var b=p.querySelector('tbody');b.append(r);if(low(r)>max&&b.children.length>1){r.remove();p=more();p.querySelector('tbody').append(r)}});")
+	sb.Append("p.querySelector('table').after(end);if(low(end)>max){var n=more();n.querySelector('table').remove();n.prepend(end);p=n}")
+	sb.Append("var all=document.querySelectorAll('.page');all.forEach(function(x,i){x.querySelector('.foot').textContent=(i+1)+' / '+all.length})})()</script></body></html>")
 	Return sb.ToString
 End Sub
 
@@ -126,4 +128,3 @@ End Sub
 
 Private Sub Pdf_Thumbnail (Id As Int)
 End Sub
-#End If

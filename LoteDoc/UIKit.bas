@@ -19,7 +19,17 @@ Sub Class_Globals
 	Private MenuShade As B4XView
 	Private MenuBox As B4XView
 	Public ShiftDown As Boolean
+	#If B4A
+	'The page, which opens files and copies texts
+	Private mOwner As Object
+	#End If
 End Sub
+
+#If B4A
+Public Sub SetOwner (Owner As Object)
+	mOwner = Owner
+End Sub
+#End If
 
 Public Sub Initialize
 	Sheet = xui.LoadBitmap(File.DirAssets, "icons.png")
@@ -484,12 +494,14 @@ Private Sub PlaceOf (Part As B4XView) As Int()
 	Return place
 End Sub
 
-Public Sub CloseMenu
-	If MenuBox.IsInitialized = False Then Return
+'Returns False if there was no menu open.
+Public Sub CloseMenu As Boolean
+	If MenuBox.IsInitialized = False Then Return False
 	MenuShade.RemoveViewFromParent
 	MenuBox.RemoveViewFromParent
 	Dim none As B4XView
 	MenuBox = none
+	Return True
 End Sub
 
 Private Sub Close_Menu (Value As Object)
@@ -631,16 +643,22 @@ End Sub
 #End Region
 
 #Region Other programs
-'PC only: opens a file or folder in the program Windows uses for it.
+'Opens a file in the program that the computer or the phone uses for it; on the PC, also a folder.
 Public Sub OpenExternal (Folder As String, FileName As String)
 	#If B4J
 	fx.ShowExternalDocument(File.GetUri(Folder, FileName))
+	#Else
+	Dim path As String = Folder
+	If FileName <> "" Then path = File.Combine(Folder, FileName)
+	CallSub2(mOwner, "Open_File", path)
 	#End If
 End Sub
 
 Public Sub CopyText (Text As String)
 	#If B4J
 	fx.Clipboard.SetString(Text)
+	#Else
+	CallSub2(mOwner, "Copy_Text", Text)
 	#End If
 End Sub
 
