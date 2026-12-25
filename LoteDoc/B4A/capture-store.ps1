@@ -1,4 +1,4 @@
-# Takes the phone screenshots for Google Play, with a clean status bar.
+# Takes the phone screenshots for Google Play.
 # Connect the phone with USB debugging on, open LoteDoc in English and run, in the LoteDoc/B4A folder:
 #   powershell -ExecutionPolicy Bypass -File capture-store.ps1
 # If adb is not found, add its path:  -Adb "C:\Android\platform-tools\adb.exe"
@@ -26,9 +26,6 @@ New-Item -ItemType Directory -Force $out | Out-Null
 & $Adb push $sample /sdcard/Download/participantes_exemplo.xlsx | Out-Null
 Write-Host "The sample list is in Downloads on the phone. Use it, so that no real names appear." -ForegroundColor Yellow
 
-function Send-Demo([string]$Command) { & $Adb shell "am broadcast -a com.android.systemui.demo -e command $Command" | Out-Null }
-
-$before = "$(& $Adb shell settings get global sysui_demo_allowed)".Trim()
 $screens = @(
     @("1-home", "Home"),
     @("2-files", "Current batch, step 1: a certificate and the sample list chosen"),
@@ -39,24 +36,13 @@ $screens = @(
     @("7-templates", "Templates"),
     @("8-dark", "Home in the dark theme")
 )
-try {
-    & $Adb shell settings put global sysui_demo_allowed 1
-    Send-Demo "enter"
-    Send-Demo "clock -e hhmm 0900"
-    Send-Demo "battery -e level 100 -e plugged false"
-    Send-Demo "network -e wifi show -e level 4 -e mobile show -e datatype none"
-    Send-Demo "notifications -e visible false"
-    foreach ($screen in $screens) {
-        $answer = Read-Host "Show on the phone: $($screen[1]). Press Enter to take it, or S to skip"
-        if ($answer -eq "s") { continue }
-        & $Adb shell screencap -p /sdcard/lotedoc-shot.png
-        & $Adb pull /sdcard/lotedoc-shot.png (Join-Path $out "$($screen[0]).png") | Out-Null
-        Write-Host "  saved $($screen[0]).png" -ForegroundColor Green
-    }
+Write-Host "Before you start, in the app: make a new batch with this list, and write a real institution, name and position in Fields." -ForegroundColor Yellow
+foreach ($screen in $screens) {
+    $answer = Read-Host "Show on the phone: $($screen[1]). Press Enter to take it, or S to skip"
+    if ($answer -eq "s") { continue }
+    & $Adb shell screencap -p /sdcard/lotedoc-shot.png
+    & $Adb pull /sdcard/lotedoc-shot.png (Join-Path $out "$($screen[0]).png") | Out-Null
+    Write-Host "  saved $($screen[0]).png" -ForegroundColor Green
 }
-finally {
-    Send-Demo "exit"
-    if ($before -eq "null" -or $before -eq "") { & $Adb shell settings delete global sysui_demo_allowed | Out-Null } else { & $Adb shell settings put global sysui_demo_allowed $before }
-    & $Adb shell rm -f /sdcard/lotedoc-shot.png
-}
+& $Adb shell rm -f /sdcard/lotedoc-shot.png
 Write-Host "Done: $out"

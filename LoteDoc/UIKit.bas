@@ -573,8 +573,19 @@ Public Sub CreateField (Target As Object, Action As String, Value As Object, Tex
 	x.SetColorAndBorder(Theme.SurfaceSoft, 1dip, Theme.Line, 8dip)
 	x.Text = Text
 	x.Tag = m
+	#If B4A
+	PadField(x, 12dip)
+	#End If
 	Return x
 End Sub
+
+#If B4A
+'Space between the border and the text. Without it, Android starts the text at the border.
+Public Sub PadField (Field As B4XView, LeftSpace As Int)
+	Dim native As JavaObject = Field
+	native.RunMethod("setPadding", Array(LeftSpace, 6dip, 12dip, 6dip))
+End Sub
+#End If
 
 Private Sub Field_TextChanged (Old As String, New As String)
 	Dim x As B4XView = Sender

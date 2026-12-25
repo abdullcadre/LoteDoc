@@ -133,6 +133,12 @@ Private Sub CreateFrame
 	kit.SetRoot(Root)
 	pnlContent = kit.CreatePanel(Theme.CLEAR)
 	Root.AddView(pnlContent, 0, 0, 100dip, 100dip)
+	#If B4A
+	'So it can take the focus; otherwise Android gives it to the first field of the screen
+	Dim native As JavaObject = pnlContent
+	native.RunMethod("setFocusableInTouchMode", Array(True))
+	native.RunMethod("setDefaultFocusHighlightEnabled", Array(False))
+	#End If
 
 	pnlToast = kit.CreateCard(Theme.TOAST, Theme.TOAST, 12dip)
 	lblToast = kit.CreateLabel("", 14, Theme.WHITE, False, "CENTER", "LEFT")
@@ -523,6 +529,9 @@ Public Sub CreateSecretField As B4XView
 	x.Font = xui.CreateDefaultFont(16)
 	x.TextColor = Theme.TextMain
 	x.SetColorAndBorder(Theme.SurfaceSoft, 1dip, Theme.Line, 8dip)
+	#If B4A
+	kit.PadField(x, 12dip)
+	#End If
 	Return x
 End Sub
 

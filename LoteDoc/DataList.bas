@@ -299,6 +299,9 @@ Private Sub DrawSearch (Host As B4XView, Left As Int, Top As Int, Width As Int)
 	Dim jo As JavaObject = x
 	jo.RunMethod("setPadding", Array(kit.Insets(0, 10, 0, 36)))
 	#End If
+	#If B4A
+	kit.PadField(x, 36dip)
+	#End If
 	x.EditTextHint = Lang.T("Search")
 	Host.AddView(x, Left, Top, Width, 38dip)
 	Host.AddView(kit.CreateIcon(Theme.IC_SEARCH, Theme.ROW_GREY, 16dip), Left + 12dip, Top + 11dip, 16dip, 16dip)
