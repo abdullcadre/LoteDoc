@@ -21,13 +21,15 @@ End Sub
 
 #If Java
 public static java.util.function.Function<Object[], Object> maker() {
-	return a -> {
-		try {
-			if (a[0].equals("join")) joinNow((java.util.List<?>) a[1], (String) a[2], (Integer) a[3], (Integer) a[4]);
-			else separate((java.io.File) a[1], (java.util.List<java.io.File>) a[2]);
-			return "";
-		} catch (Exception e) {
-			throw new RuntimeException(e);
+	return new java.util.function.Function<Object[], Object>() {
+		public Object apply(Object[] a) {
+			try {
+				if (a[0].equals("join")) joinNow((java.util.List<?>) a[1], (String) a[2], (Integer) a[3], (Integer) a[4]);
+				else separate((java.io.File) a[1], (java.util.List<java.io.File>) a[2]);
+				return "";
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
 		}
 	};
 }

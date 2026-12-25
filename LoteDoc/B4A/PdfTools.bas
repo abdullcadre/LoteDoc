@@ -129,7 +129,7 @@ public static String fontRules() {
 }
 
 private void raise(final String event, final Object... args) {
-	UI.post(() -> ba.raiseEventFromUI(this, event, args));
+	UI.post(new Runnable() { public void run() { ba.raiseEventFromUI(pdftools.this, event, args); } });
 }
 
 //---- One document to draw
@@ -162,11 +162,13 @@ public void convert(final java.util.List<?> paths, final String format, final bo
 		j.html = format.equals("HTML");
 		j.kind = pictures ? "png" : "pdf";
 		j.target = new java.io.File(j.file.getPath().replaceAll("\\.\\w+$", pictures ? ".png" : ".pdf"));
-		j.done = ok -> {
-			count[0]++;
-			if (ok) count[1]++;
-			raise("pdf_progress", count[1]);
-			if (count[0] == total) raise("pdf_finished", count[1]);
+		j.done = new java.util.function.Consumer<Boolean>() {
+			public void accept(Boolean ok) {
+				count[0]++;
+				if (ok) count[1]++;
+				raise("pdf_progress", count[1]);
+				if (count[0] == total) raise("pdf_finished", count[1]);
+			}
 		};
 		add(j);
 	}
@@ -179,34 +181,40 @@ public void thumbnail(final int id, String path, String format, final String tar
 	j.html = format.equals("HTML");
 	j.kind = "thumbnail";
 	j.target = new java.io.File(target);
-	j.done = ok -> {
-		copy.delete();
-		raise("pdf_thumbnail", ok ? id : -id);
-	};
-	WORK.execute(() -> {
-		try {
-			//A copy, so that the library is not touched
-			java.nio.file.Files.copy(new java.io.File(path).toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-		} catch (Exception e) {
-			e.printStackTrace();
+	j.done = new java.util.function.Consumer<Boolean>() {
+		public void accept(Boolean ok) {
+			copy.delete();
+			raise("pdf_thumbnail", ok ? id : -id);
 		}
-		add(j);
+	};
+	WORK.execute(new Runnable() {
+		public void run() {
+			try {
+				//A copy, so that the library is not touched
+				java.nio.file.Files.copy(new java.io.File(path).toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			} catch (Exception e) {
+				e.printStackTrace();
+			}
+			add(j);
+		}
 	});
 }
 
 public void cancel() {
 	cancelled = true;
-	UI.post(() -> {
-		//What is waiting ends without being drawn
-		java.util.List<Job> left = new java.util.ArrayList<Job>(QUEUE);
-		QUEUE.clear();
-		for (Job j : left) if (j.kind.equals("thumbnail")) QUEUE.add(j); else j.done.accept(false);
+	UI.post(new Runnable() {
+		public void run() {
+			//What is waiting ends without being drawn
+			java.util.List<Job> left = new java.util.ArrayList<Job>(QUEUE);
+			QUEUE.clear();
+			for (Job j : left) if (j.kind.equals("thumbnail")) QUEUE.add(j); else j.done.accept(false);
+		}
 	});
 }
 
-public void warm() { UI.post(() -> { try { open(); } catch (Throwable e) { e.printStackTrace(); } }); }
+public void warm() { UI.post(new Runnable() { public void run() { try { open(); } catch (Throwable e) { e.printStackTrace(); } } }); }
 
-private void add(final Job j) { UI.post(() -> { QUEUE.add(j); next(); }); }
+private void add(final Job j) { UI.post(new Runnable() { public void run() { QUEUE.add(j); next(); } }); }
 
 //---- The browser, always in the main thread
 private void next() {
@@ -214,27 +222,29 @@ private void next() {
 	final Job j = QUEUE.poll();
 	if (j == null) return;
 	current = j;
-	WORK.execute(() -> {
-		boolean ok = false;
-		try {
-			int[] size;
-			if (j.html) {
-				j.page = j.file;
-				size = pageSize(new String(java.nio.file.Files.readAllBytes(j.file.toPath()), "UTF-8"));
-			} else {
-				j.page = new java.io.File(j.file.getPath() + ".html");
-				size = maker.apply(java.util.Arrays.asList(j.file.getPath()), j.page.getPath());
+	WORK.execute(new Runnable() {
+		public void run() {
+			boolean ok = false;
+			try {
+				int[] size;
+				if (j.html) {
+					j.page = j.file;
+					size = pageSize(new String(java.nio.file.Files.readAllBytes(j.file.toPath()), "UTF-8"));
+				} else {
+					j.page = new java.io.File(j.file.getPath() + ".html");
+					size = maker.apply(java.util.Arrays.asList(j.file.getPath()), j.page.getPath());
+				}
+				if (size != null) {
+					j.width = size[0];
+					j.height = size[1];
+					ok = true;
+				}
+			} catch (Throwable e) {
+				e.printStackTrace();
 			}
-			if (size != null) {
-				j.width = size[0];
-				j.height = size[1];
-				ok = true;
-			}
-		} catch (Throwable e) {
-			e.printStackTrace();
+			final boolean ready = ok;
+			UI.post(new Runnable() { public void run() { if (ready) show(j); else finish(j, false); } });
 		}
-		final boolean ready = ok;
-		UI.post(() -> { if (ready) show(j); else finish(j, false); });
 	});
 }
 
@@ -271,7 +281,7 @@ private void show(final Job j) {
 		final int mine = ++visit;
 		web.loadUrl(HOST + "page/" + mine);
 		//A page that never answers does not stop the others
-		UI.postDelayed(() -> { if (current == j) finish(j, false); }, 30000);
+		UI.postDelayed(new Runnable() { public void run() { if (current == j) finish(j, false); } }, 30000);
 	} catch (Throwable e) {
 		e.printStackTrace();
 		finish(j, false);
@@ -335,32 +345,36 @@ private void look(final Job j, final int mine) {
 		+ (j.html ? "if(!document.body.dataset.pages)p=[];" : "")
 		+ "var a=p.length?p.map(function(e){var r=e.getBoundingClientRect();return [r.left+scrollX,r.top+scrollY,r.width,r.height].join(' ')}):Array.from({length:Math.max(1,Math.ceil((w.scrollHeight-4)/" + j.height + "))},function(x,i){return '0 '+i*" + j.height + "+' " + j.width + " " + j.height + "'});"
 		+ "return innerWidth+'|'+a.join(',')})()";
-	web.evaluateJavascript(find, answer -> {
-		if (current != j || mine != visit) return;
-		String a = answer == null ? "" : answer.replace("\"", "");
-		int bar = a.indexOf('|');
-		if (bar < 0) {
-			UI.postDelayed(() -> { if (current == j && mine == visit) look(j, mine); }, 40);
-			return;
-		}
-		double wide = Double.parseDouble(a.substring(0, bar));
-		if (Math.abs(wide - j.width) > 2 && j.tries++ < 3) {
-			//The screen has more pixels than the page: corrects the size once, for all the next ones too
+	web.evaluateJavascript(find, new android.webkit.ValueCallback<String>() {
+		public void onReceiveValue(String answer) {
+			if (current != j || mine != visit) return;
+			String a = answer == null ? "" : answer.replace("\"", "");
+			int bar = a.indexOf('|');
+			if (bar < 0) {
+				UI.postDelayed(new Runnable() { public void run() { if (current == j && mine == visit) look(j, mine); } }, 40);
+				return;
+			}
+			double wide = Double.parseDouble(a.substring(0, bar));
+			if (Math.abs(wide - j.width) > 2 && j.tries++ < 3) {
+				//The screen has more pixels than the page: corrects the size once, for all the next ones too
+				scale = web.getWidth() / wide;
+				resize(j);
+				UI.postDelayed(new Runnable() { public void run() { if (current == j && mine == visit) look(j, mine); } }, 120);
+				return;
+			}
 			scale = web.getWidth() / wide;
-			resize(j);
-			UI.postDelayed(() -> { if (current == j && mine == visit) look(j, mine); }, 120);
-			return;
+			final String places = a.substring(bar + 1);
+			final boolean[] drawn = { false };
+			final Runnable draw = new Runnable() {
+				public void run() {
+					if (drawn[0] || current != j || mine != visit) return;
+					drawn[0] = true;
+					draw(j, places);
+				}
+			};
+			web.postVisualStateCallback(mine, new android.webkit.WebView.VisualStateCallback() { public void onComplete(long id) { draw.run(); } });
+			UI.postDelayed(draw, 1500);
 		}
-		scale = web.getWidth() / wide;
-		final String places = a.substring(bar + 1);
-		final boolean[] drawn = { false };
-		final Runnable draw = () -> {
-			if (drawn[0] || current != j || mine != visit) return;
-			drawn[0] = true;
-			draw(j, places);
-		};
-		web.postVisualStateCallback(mine, new android.webkit.WebView.VisualStateCallback() { public void onComplete(long id) { draw.run(); } });
-		UI.postDelayed(draw, 1500);
 	});
 }
 
@@ -375,18 +389,20 @@ private void draw(final Job j, String places) {
 				paint(page.getCanvas(), p, .75);
 				d.finishPage(page);
 			}
-			WORK.execute(() -> {
-				boolean ok = false;
-				java.io.File half = new java.io.File(j.target.getPath() + ".half");
-				try (java.io.OutputStream o = new java.io.BufferedOutputStream(new java.io.FileOutputStream(half))) {
-					d.writeTo(o);
-					ok = true;
-				} catch (java.io.IOException e) {
-					e.printStackTrace();
+			WORK.execute(new Runnable() {
+				public void run() {
+					boolean ok = false;
+					java.io.File half = new java.io.File(j.target.getPath() + ".half");
+					try (java.io.OutputStream o = new java.io.BufferedOutputStream(new java.io.FileOutputStream(half))) {
+						d.writeTo(o);
+						ok = true;
+					} catch (java.io.IOException e) {
+						e.printStackTrace();
+					}
+					d.close();
+					final boolean done = ok && half.renameTo(j.target);
+					UI.post(new Runnable() { public void run() { finish(j, done); } });
 				}
-				d.close();
-				final boolean done = ok && half.renameTo(j.target);
-				UI.post(() -> finish(j, done));
 			});
 			return;
 		}
@@ -408,16 +424,18 @@ private void drawPictures(final Job j, final String[] places, final int count, f
 		c.drawColor(android.graphics.Color.WHITE);
 		paint(c, p, k);
 		final java.io.File target = i == 0 ? j.target : new java.io.File(j.target.getPath().replaceAll("\\.png$", "_p" + (i + 1) + ".png"));
-		WORK.execute(() -> {
-			boolean ok = false;
-			try (java.io.OutputStream o = new java.io.BufferedOutputStream(new java.io.FileOutputStream(target))) {
-				ok = b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
-			} catch (java.io.IOException e) {
-				e.printStackTrace();
+		WORK.execute(new Runnable() {
+			public void run() {
+				boolean ok = false;
+				try (java.io.OutputStream o = new java.io.BufferedOutputStream(new java.io.FileOutputStream(target))) {
+					ok = b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+				} catch (java.io.IOException e) {
+					e.printStackTrace();
+				}
+				b.recycle();
+				final boolean good = ok;
+				UI.post(new Runnable() { public void run() { if (good && i + 1 < count && current == j) drawPictures(j, places, count, i + 1); else finish(j, good); } });
 			}
-			b.recycle();
-			final boolean good = ok;
-			UI.post(() -> { if (good && i + 1 < count && current == j) drawPictures(j, places, count, i + 1); else finish(j, good); });
 		});
 	} catch (Throwable e) {
 		e.printStackTrace();
@@ -483,15 +501,17 @@ public static void wrapPicture(String picture, String target) throws Exception {
 
 public void join(final java.util.List<?> paths, final String target, final int copies, final int perSheet) {
 	final java.util.List<Object> copy = new java.util.ArrayList<Object>(paths);
-	WORK.execute(() -> {
-		String result = target;
-		try {
-			joiner.apply(new Object[] { "join", copy, target, copies, perSheet });
-		} catch (Throwable e) {
-			e.printStackTrace();
-			result = "";
+	WORK.execute(new Runnable() {
+		public void run() {
+			String result = target;
+			try {
+				joiner.apply(new Object[] { "join", copy, target, copies, perSheet });
+			} catch (Throwable e) {
+				e.printStackTrace();
+				result = "";
+			}
+			raise("pdf_joined", result);
 		}
-		raise("pdf_joined", result);
 	});
 }
 #End If

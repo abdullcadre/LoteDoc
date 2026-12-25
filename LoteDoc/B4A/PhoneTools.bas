@@ -61,7 +61,7 @@ End Sub
 private anywheresoftware.b4a.IOnActivityResult waiting;
 
 private void raise(final String event, final Object... args) {
-	new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> ba.raiseEventFromUI(this, event, args));
+	new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { ba.raiseEventFromUI(phonetools.this, event, args); } });
 }
 
 private android.app.Activity activity() { return getActivityBA().activity; }
@@ -74,23 +74,25 @@ public void pick(final String folder) {
 		public void ResultArrived(int result, android.content.Intent answer) {
 			final android.net.Uri uri = result == android.app.Activity.RESULT_OK && answer != null ? answer.getData() : null;
 			if (uri == null) { raise("file_picked", folder, ""); return; }
-			new Thread(() -> {
-				String name = "";
-				android.content.ContentResolver r = anywheresoftware.b4a.BA.applicationContext.getContentResolver();
-				try (android.database.Cursor c = r.query(uri, new String[] { android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) {
-					if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
-				} catch (Exception e) {
-					e.printStackTrace();
+			new Thread(new Runnable() {
+				public void run() {
+					String name = "";
+					android.content.ContentResolver r = anywheresoftware.b4a.BA.applicationContext.getContentResolver();
+					try (android.database.Cursor c = r.query(uri, new String[] { android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+						if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
+					} catch (Exception e) {
+						e.printStackTrace();
+					}
+					if (name.length() == 0) name = String.valueOf(uri.getLastPathSegment());
+					name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+					try (java.io.InputStream in = r.openInputStream(uri)) {
+						java.nio.file.Files.copy(in, new java.io.File(folder, name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+					} catch (Exception e) {
+						e.printStackTrace();
+						name = "";
+					}
+					raise("file_picked", folder, name);
 				}
-				if (name.length() == 0) name = String.valueOf(uri.getLastPathSegment());
-				name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
-				try (java.io.InputStream in = r.openInputStream(uri)) {
-					java.nio.file.Files.copy(in, new java.io.File(folder, name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-				} catch (Exception e) {
-					e.printStackTrace();
-					name = "";
-				}
-				raise("file_picked", folder, name);
 			}).start();
 		}
 	};
@@ -150,27 +152,29 @@ public void share(java.util.List<?> paths) {
 
 public void download(java.util.List<?> paths) {
 	final java.util.List<Object> copy = new java.util.ArrayList<Object>(paths);
-	new Thread(() -> {
-		int n = 0;
-		try {
-			//Before Android 10 this needs a permission; sharing does the same without it
-			if (android.os.Build.VERSION.SDK_INT < 29) throw new java.io.IOException("Needs Android 10");
-			android.content.ContentResolver r = anywheresoftware.b4a.BA.applicationContext.getContentResolver();
-			for (Object p : copy) {
-				java.io.File f = new java.io.File(String.valueOf(p));
-				android.content.ContentValues v = new android.content.ContentValues();
-				v.put("_display_name", f.getName());
-				v.put("mime_type", typeOf(f.getName()));
-				v.put("relative_path", "Download/LoteDoc/" + (copy.size() > 1 ? f.getParentFile().getName() : ""));
-				android.net.Uri u = r.insert(android.net.Uri.parse("content://media/external/downloads"), v);
-				try (java.io.OutputStream o = r.openOutputStream(u)) { java.nio.file.Files.copy(f.toPath(), o); }
-				n++;
+	new Thread(new Runnable() {
+		public void run() {
+			int n = 0;
+			try {
+				//Before Android 10 this needs a permission; sharing does the same without it
+				if (android.os.Build.VERSION.SDK_INT < 29) throw new java.io.IOException("Needs Android 10");
+				android.content.ContentResolver r = anywheresoftware.b4a.BA.applicationContext.getContentResolver();
+				for (Object p : copy) {
+					java.io.File f = new java.io.File(String.valueOf(p));
+					android.content.ContentValues v = new android.content.ContentValues();
+					v.put("_display_name", f.getName());
+					v.put("mime_type", typeOf(f.getName()));
+					v.put("relative_path", "Download/LoteDoc/" + (copy.size() > 1 ? f.getParentFile().getName() : ""));
+					android.net.Uri u = r.insert(android.net.Uri.parse("content://media/external/downloads"), v);
+					try (java.io.OutputStream o = r.openOutputStream(u)) { java.nio.file.Files.copy(f.toPath(), o); }
+					n++;
+				}
+			} catch (Exception e) {
+				e.printStackTrace();
+				if (n == 0) n = -1;
 			}
-		} catch (Exception e) {
-			e.printStackTrace();
-			if (n == 0) n = -1;
+			raise("files_saved", n);
 		}
-		raise("files_saved", n);
 	}).start();
 }
 

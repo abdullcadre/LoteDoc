@@ -41,17 +41,19 @@ public static void useFonts(String css) { fontCss = css; }
 
 //Gives the size of the first page, or null if the file could not be read
 public static java.util.function.BiFunction<java.util.List<String>, String, int[]> maker() {
-	return (from, to) -> {
-		try {
-			return write(from, to);
-		} catch (Throwable e) {
-			e.printStackTrace();
-			return null;
+	return new java.util.function.BiFunction<java.util.List<String>, String, int[]>() {
+		public int[] apply(java.util.List<String> from, String to) {
+			try {
+				return write(from, to);
+			} catch (Throwable e) {
+				e.printStackTrace();
+				return null;
+			}
 		}
 	};
 }
 
-public static java.util.function.Predicate<String> checker() { return path -> isIncomplete(path); }
+public static java.util.function.Predicate<String> checker() { return new java.util.function.Predicate<String>() { public boolean test(String path) { return isIncomplete(path); } }; }
 
 public static boolean isIncomplete(String path) {
 	try {
@@ -606,7 +608,7 @@ private static String paint(Node holder, Look look, String own, String path, dou
 				Node list = f.kid("a:gsLst"), line = f.kid("a:lin"), round = f.kid("a:path");
 				if (list == null) return "none";
 				java.util.List<Node> stops = list.all("a:gs");
-				java.util.Collections.sort(stops, (x, y) -> Double.compare(x.num("pos", 0), y.num("pos", 0)));
+				java.util.Collections.sort(stops, new java.util.Comparator<Node>() { public int compare(Node x, Node y) { return Double.compare(x.num("pos", 0), y.num("pos", 0)); } });
 				if (round != null) defs.append("<radialGradient id=\"").append(id).append("\" cx=\".5\" cy=\".5\" r=\".71\">");
 				else {
 					double t = (line == null ? 0 : line.num("ang", 0)) / 60000 * Math.PI / 180, x = Math.cos(t), y = Math.sin(t), l = Math.abs(w * x) + Math.abs(h * y);
