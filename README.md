@@ -318,6 +318,7 @@ LoteDoc/
 │   ├── windows/              ICO and PNG for the desktop app
 │   ├── android/res/          Launcher icons, including adaptive and themed
 │   ├── play-store/           Store icon and feature graphic
+│   ├── microsoft-store/      Store logo, poster and screenshots
 │   └── ui/                   Interface icons
 ├── Modelos/                  Included templates and the sample spreadsheet
 └── docs/images/              Images used in this README
