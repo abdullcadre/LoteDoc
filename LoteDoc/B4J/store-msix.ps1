@@ -45,15 +45,24 @@ try {
     [void](New-Item -ItemType Directory -Force $app)
     & robocopy $build $app /E /XD (Join-Path $build 'bin\Data') /XF run_debug.bat /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw 'the files could not be copied' }
-    Copy-Item (Join-Path $PSScriptRoot 'store\Assets') $app -Recurse
+    # The icons of normal size have the plain names of the manifest: the Store looks for these files
+    $icons = Join-Path $root 'icons'
+    [void](New-Item -ItemType Directory -Force $icons)
+    Copy-Item (Join-Path $PSScriptRoot 'store\Assets') $icons -Recurse
+    Get-ChildItem (Join-Path $icons 'Assets') -Filter '*.scale-100.png' | Rename-Item -NewName { $_.Name.Replace('.scale-100', '') }
+    Copy-Item (Join-Path $icons 'Assets') $app -Recurse
     # Tells LoteDoc that it is the version of the Store (see Database.bas)
     [IO.File]::WriteAllText((Join-Path $app 'bin\store.txt'), $family)
     $manifest = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'store\AppxManifest.xml')).Replace('Version="0.0.0.0"', "Version=`"$version.0`"")
     [IO.File]::WriteAllText((Join-Path $app 'AppxManifest.xml'), $manifest)
 
-    # Index of the icons in every size
-    & (Join-Path $kit 'makepri.exe') new /pr $app /cf (Join-Path $PSScriptRoot 'store\priconfig.xml') /mn (Join-Path $app 'AppxManifest.xml') /of (Join-Path $app 'resources.pri') /o | Out-Null
+    # Index of the icons in every size. Made from a folder with only Assets, so that the names start with Assets, as in the manifest
+    & (Join-Path $kit 'makepri.exe') new /pr $icons /cf (Join-Path $PSScriptRoot 'store\priconfig.xml') /mn (Join-Path $app 'AppxManifest.xml') /of (Join-Path $app 'resources.pri') /o | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'the index of the icons was not made' }
+
+    foreach ($name in [regex]::Matches($manifest, 'Assets\\\w+\.png').Value) {
+        if (-not (Test-Path (Join-Path $app $name))) { throw "$name is missing" }
+    }
 
     $release = Join-Path $PSScriptRoot "Objects\$version"
     [void](New-Item -ItemType Directory -Force $release)

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Tells makepri.exe how to read the names of the icons (scale, targetsize). Used by store-msix.ps1. -->
 <resources targetOsVersion="10.0.0" majorVersion="1">
-  <index root="\" startIndexAt="\Assets">
+  <index root="\" startIndexAt="\">
     <default>
       <qualifier name="Language" value="pt-PT" />
       <qualifier name="Contrast" value="standard" />
