@@ -13,8 +13,8 @@ LoteDoc fills in certificates, letters, invitations, statements and badges in bu
 
 The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
 
-> **Project status: in development, version 0.9.4.**
-> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. **[Download LoteDoc.exe for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.exe)** and open it. There is nothing to install. To create PDF from PowerPoint and Word templates, also install [LibreOffice](https://www.libreoffice.org/download/), which is free, or have Microsoft Office. HTML templates do not need it.
+> **Project status: in development, version 0.10.0.**
+> Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. **[Download LoteDoc.exe for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.exe)** and open it. There is nothing to install: LoteDoc makes the PDF files by itself, with the Microsoft Edge that comes with Windows. LibreOffice and Microsoft Office are optional.
 
 ![Home screen](docs/images/home.png)
 
@@ -110,7 +110,7 @@ The home screen is shown at the top of this page. Text may look slightly differe
 
 ![Search without results](docs/images/empty-state.png)
 
-**Settings.** Language, theme and folder.
+**Settings.** Language, theme, folder and who makes the PDF files.
 
 ![Settings](docs/images/settings.png)
 
@@ -140,7 +140,7 @@ The last column shows whether a feature already works, or the version it is plan
 | Data checks | Flags missing values and placeholders without data | Working |
 | Editing the list | Correct, add, remove, tick and untick people | Working |
 | Repeated names | Warns when the same person appears twice | 1.0 |
-| PDF output | One PDF per person, opened in the PDF viewer of the computer | Working |
+| PDF output | One PDF per person, without LibreOffice or Microsoft Office, opened in the PDF viewer of the computer | Working |
 | Save options | PDF, editable file or both; separate files, one PDF or a ZIP | Working |
 | Images | Save as PNG | 1.0 |
 | File naming | Built from any field, for example name, course and number | Working |
@@ -170,7 +170,7 @@ The last column shows whether a feature already works, or the version it is plan
 | [`certificado_formacao.html`](Modelos/HTML/certificado_formacao.html) | HTML | A4 landscape |
 | [`cracha_participante.html`](Modelos/HTML/cracha_participante.html) | HTML | 90 × 130 mm |
 
-Each one was filled with a short name and a very long name, then converted to PDF with LibreOffice or Chrome. All of them stayed on one page. People's names in the examples are fictitious.
+Each one was filled with a short name and a very long name, then converted to PDF. All of them stayed on one page. People's names in the examples are fictitious.
 
 ## Placeholders
 
@@ -212,7 +212,7 @@ Windows is the main version. The Android app is planned as a companion and will 
 | Print all | Working | Limited |
 | History | Working | Planned |
 
-Android has no offline converter equivalent to LibreOffice or Microsoft Office, so PDF output on the phone relies on HTML templates.
+PDF from PowerPoint and Word needs Edge or Chrome running in the background, which the phone does not allow, so PDF output there relies on HTML templates.
 
 ## Colours
 
@@ -238,9 +238,18 @@ The interface colours are set in `Theme.bas`.
 | Shared code | B4XPages |
 | Local data | SQLite |
 | HTML to PDF on Windows | Microsoft Edge, run in the background |
-| PPTX and DOCX to PDF on Windows | [LibreOffice](https://www.libreoffice.org/download/) or Microsoft Office, installed on the computer |
+| PPTX and DOCX to PDF on Windows | LoteDoc draws the pages (`OfficePages.bas`) and Edge saves them as PDF. LibreOffice or Microsoft Office are used if installed |
 
-The visual editor draws the page with LibreOffice (PowerPoint and Word), Microsoft PowerPoint, or Edge or Chrome (HTML). If none can draw the file, the editor opens in *List*.
+### PDF from PowerPoint and Word
+
+*Settings > PDF* has two choices:
+
+- **Automatic.** Uses LibreOffice or Microsoft Office when they are installed, and LoteDoc itself when they are not or when they fail.
+- **LoteDoc.** Never uses another program.
+
+LoteDoc draws text, shapes, pictures, tables, lists, columns of tabs, headers, footers and page numbers. It does not draw charts, SmartArt diagrams or EMF and WMF pictures. When a template has one of these, it warns before generating. A font that is not installed on the computer is replaced by another, as in any program.
+
+The visual editor and the thumbnails are drawn in the same way. If the page cannot be drawn, the editor opens in *List*.
 
 ## Repository structure
 
@@ -266,6 +275,7 @@ LoteDoc/
 │   ├── Batch.bas             One batch: matches data to placeholders and generates
 │   ├── Engine.bas            Reads Excel, fills and edits PPTX, DOCX and HTML
 │   ├── PdfTools.bas          Windows only: converts to PDF, joins PDF files and draws pages
+│   ├── OfficePages.bas       Windows only: draws the pages of PPTX and DOCX files, for the PDF
 │   ├── PrintJob.bas          Joins documents in one PDF for printing
 │   ├── DocumentStore.bas     Finds and deletes the documents of a batch
 │   ├── Database.bas          SQLite access and database schema
@@ -336,6 +346,7 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] Visual template editor (0.8.0)
 - [x] Check for new versions (0.9.0)
 - [x] Update from inside the app (0.9.3)
+- [x] PDF from PowerPoint and Word without LibreOffice (0.10.0)
 - [ ] 1.0: repeated names and PNG images on Windows
 - [ ] 1.1: delivery list and more printing options
 - [ ] 1.2: PIN and backups

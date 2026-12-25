@@ -41,7 +41,7 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	#End If
 	DrawVersion
 
-	DrawLink(c, 148dip, usable, Lang.T("LibreOffice: free, creates the PDF files from PowerPoint and Word"), Theme.LIBREOFFICE_PAGE, Theme.IC_EXTERNAL, False)
+	DrawLink(c, 148dip, usable, Lang.T("LibreOffice (optional): for templates with charts and diagrams"), Theme.LIBREOFFICE_PAGE, Theme.IC_EXTERNAL, False)
 	DrawLink(c, 212dip, usable, Lang.T("Developer's portfolio"), Theme.AUTHOR_SITE, Theme.IC_EXTERNAL, False)
 	DrawLink(c, 276dip, usable, "LinkedIn", Theme.AUTHOR_LINKEDIN, Theme.IC_EXTERNAL, False)
 	DrawLink(c, 340dip, usable, Lang.T("Report a problem"), "mailto:" & Theme.AUTHOR_EMAIL & "?subject=LoteDoc%20" & Theme.APP_VERSION, Theme.IC_MAIL, True)

@@ -6,7 +6,7 @@ Version=9.85
 @EndOfDesignText@
 'Colours, icon positions and fixed data. Change them here and the whole app follows.
 Sub Process_Globals
-	Public Const APP_VERSION As String = "0.9.4"
+	Public Const APP_VERSION As String = "0.10.0"
 
 	'Set by Apply; different in the light and dark themes
 	Public Dark As Boolean
@@ -110,6 +110,7 @@ Sub Process_Globals
 	'Latest version published on GitHub. The tag must be like v1.0.0
 	Public Const RELEASES_PAGE As String = "https://github.com/abdullcadre/LoteDoc/releases/latest"
 	Public Const RELEASES_FILES As String = "https://github.com/abdullcadre/LoteDoc/releases/download/"
+	Public Const EDGE_PAGE As String = "https://www.microsoft.com/edge/download"
 	Public Const LIBREOFFICE_PAGE As String = "https://www.libreoffice.org/download/"
 	Public Const AUTHOR_NAME As String = "Abdul Cadre"
 	Public Const AUTHOR_SITE As String = "https://abdullcadre.github.io/"

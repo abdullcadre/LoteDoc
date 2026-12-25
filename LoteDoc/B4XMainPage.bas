@@ -375,13 +375,13 @@ Public Sub AskConfirmOption (Title As String, Text As String, YesText As String,
 	box.AddView(kit.CreateButton(Me, "Confirm_Yes", choice, YesText, -1, "primary", 172dip, 42dip), w - 194dip, 146dip + extra, 172dip, 42dip)
 End Sub
 
-'Reason: what cannot be done without LibreOffice.
-Public Sub AskLibreOffice (Reason As String)
-	AskConfirm(Reason, Lang.T("LibreOffice is free. Install it, then try again: there is no need to restart LoteDoc. HTML templates do not need it."), Lang.T("Download"), Me, "Get_LibreOffice", "")
+'Without a browser there is no PDF. Windows brings Edge, so this is rare.
+Public Sub AskEdge
+	AskConfirm(Lang.T("PDF needs Microsoft Edge"), Lang.T("It is free and usually comes with Windows. Google Chrome also works. Install one of them, then try again."), Lang.T("Download"), Me, "Get_Edge", "")
 End Sub
 
-Private Sub Get_LibreOffice (Value As Object)
-	kit.OpenLink(Theme.LIBREOFFICE_PAGE)
+Private Sub Get_Edge (Value As Object)
+	kit.OpenLink(Theme.EDGE_PAGE)
 End Sub
 
 Private Sub Confirm_Yes (Choice As Object)
@@ -829,6 +829,14 @@ Private Sub Set_Theme (Name As Object)
 	Database.SaveSetting("theme", Name)
 	Theme.Apply("dark" = Name)
 	CreateFrame
+End Sub
+
+Private Sub Set_Engine (Name As Object)
+	Database.SaveSetting("pdf_engine", Name)
+	#If B4J
+	pdf.Initialize(Me)
+	#End If
+	Redraw
 End Sub
 
 Private Sub Open_Side (Value As Object)

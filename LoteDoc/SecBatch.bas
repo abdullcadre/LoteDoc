@@ -201,8 +201,7 @@ Private Sub ObstacleOf (Number As Int) As String
 			If problem = "" Then problem = mBatch.ObstaclePeople
 		Case 3
 			If OutputFormat <> "original" And CanMakePdf = False Then
-				problem = Lang.T("PDF needs LibreOffice or Microsoft Office on this computer. Choose the other format.")
-				If mBatch.TemplateFormat = "HTML" Then problem = Lang.T("PDF needs Microsoft Edge or Chrome on this computer. Choose the other format.")
+				problem = Lang.T("PDF needs Microsoft Edge or Chrome on this computer. Choose the other format.")
 			End If
 	End Select
 	Return problem
@@ -749,9 +748,9 @@ End Sub
 
 Private Sub Set_Format (Value As Object)
 	Dim wanted As String = Value
-	If wanted <> "original" And CanMakePdf = False And mBatch.TemplateFormat <> "HTML" Then
+	If wanted <> "original" And CanMakePdf = False Then
 		#If B4J
-		page.AskLibreOffice(Lang.T("PDF needs LibreOffice"))
+		page.AskEdge
 		Return
 		#End If
 	End If
@@ -815,14 +814,24 @@ Private Sub Generate_All (Value As Object)
 	Dim problem As String = ObstacleOf(CurrentStep)
 	If problem <> "" Then
 		#If B4J
-		If CurrentStep = 3 And mBatch.TemplateFormat <> "HTML" Then
-			page.AskLibreOffice(Lang.T("PDF needs LibreOffice"))
+		If CurrentStep = 3 Then
+			page.AskEdge
 			Return
 		End If
 		#End If
 		page.ShowToast(problem)
 		Return
 	End If
+	#If B4J
+	If OutputFormat <> "original" And pdf.IsOwn(mBatch.TemplateFormat) And "sure" <> Value Then
+		Dim pages As OfficePages
+		pages.Initialize
+		If pages.IsIncomplete(mBatch.TemplatePath) Then
+			page.AskConfirm(Lang.T("Something will be missing in the PDF"), Lang.T("The template has a chart, a diagram or a picture that LoteDoc cannot draw. With LibreOffice or Office installed, the PDF comes out complete."), Lang.T("Generate anyway"), Me, "Generate_All", "sure")
+			Return
+		End If
+	End If
+	#End If
 	Try
 		mBatch.StartGeneration(OutputFormat)
 		Generating = True

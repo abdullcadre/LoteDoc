@@ -88,6 +88,7 @@ Module22=|relative|..\TemplateLibrary
 Module23=|relative|..\Theme
 Module24=|relative|..\UIKit
 Module25=|relative|..\UpdateCheck
+Module26=|relative|..\OfficePages
 Module3=|relative|..\Database
 Module4=|relative|..\DataList
 Module5=|relative|..\DesktopWindow
@@ -97,7 +98,7 @@ Module8=|relative|..\Lang
 Module9=|relative|..\PdfTools
 NumberOfFiles=32
 NumberOfLibraries=5
-NumberOfModules=25
+NumberOfModules=26
 Version=10.7
 @EndOfDesignText@
 #Region Project Attributes 

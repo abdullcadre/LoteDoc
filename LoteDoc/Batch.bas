@@ -94,7 +94,7 @@ Public Sub RemoveTemplate
 	Sources.Clear
 End Sub
 
-Private Sub TemplatePath As String
+Public Sub TemplatePath As String
 	Return File.Combine(TemplateLibrary.TemplatesFolder, Template.Get("file_name"))
 End Sub
 

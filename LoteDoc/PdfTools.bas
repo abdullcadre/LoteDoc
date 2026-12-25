@@ -5,7 +5,8 @@ Type=Class
 Version=9.85
 @EndOfDesignText@
 'PC only: converts documents to PDF and joins several PDF files into one for printing.
-'PowerPoint and Word use LibreOffice, or Microsoft Office if there is no LibreOffice. HTML uses Edge or Chrome.
+'Edge or Chrome make the PDF. PowerPoint and Word files are drawn by OfficePages, or, in the automatic mode, by LibreOffice
+'or Microsoft Office when they are installed.
 Sub Class_Globals
 	Private native As JavaObject
 	Private mTarget As Object
@@ -16,6 +17,15 @@ End Sub
 Public Sub Initialize (Target As Object)
 	mTarget = Target
 	native = Me
+	Dim pages As OfficePages
+	pages.Initialize
+	native.RunMethod("prepare", Array(pages.Maker, "own" = Database.GetSetting("pdf_engine", "auto")))
+End Sub
+
+'If LoteDoc itself will draw the pages of this format.
+Public Sub IsOwn (Format As String) As Boolean
+	Dim other As Boolean = native.RunMethod("hasProgram", Array(Format))
+	Return Format <> "HTML" And other = False
 End Sub
 
 Public Sub CanConvert (Format As String) As Boolean
@@ -120,8 +130,22 @@ public static String findBrowser() {
 	return p.length() > 0 ? p : inPrograms("\\Google\\Chrome\\Application\\chrome.exe");
 }
 
+//Draws a PowerPoint or Word file as HTML (see OfficePages)
+private static volatile java.util.function.BiFunction<java.util.List<String>, String, int[]> maker;
+private static volatile boolean ownOnly;
+
+public static void prepare(Object pages, boolean own) {
+	maker = (java.util.function.BiFunction<java.util.List<String>, String, int[]>) pages;
+	ownOnly = own;
+}
+
+//If there is another program for this format, and it may be used
+public static boolean hasProgram(String format) {
+	return !ownOnly && !format.equals("HTML") && (findLibreOffice().length() > 0 || hasOffice(format));
+}
+
 public static boolean canConvert(String format) {
-	return format.equals("HTML") ? findBrowser().length() > 0 : findLibreOffice().length() > 0 || hasOffice(format);
+	return findBrowser().length() > 0 || hasProgram(format);
 }
 
 private static java.io.File pdfOf(java.io.File f) {
@@ -155,8 +179,14 @@ public void convert(final java.util.List<?> paths, final String format, final St
 	Thread t = new Thread(() -> {
 		try {
 			if (format.equals("HTML")) withBrowser(files, workFolder);
-			else if (findLibreOffice().length() > 0) withLibreOffice(files, workFolder);
-			else withOffice(files, format);
+			else {
+				if (hasProgram(format)) {
+					if (findLibreOffice().length() > 0) withLibreOffice(files, workFolder);
+					else withOffice(files, format);
+				}
+				//Also the ones that the other program could not do
+				withPages(files, workFolder);
+			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -210,27 +240,64 @@ private void withLibreOffice(java.util.List<java.io.File> files, String workFold
 	}
 }
 
-private void withBrowser(final java.util.List<java.io.File> files, final String workFolder) throws Exception {
-	final java.util.concurrent.ConcurrentLinkedQueue<java.io.File> queue = new java.util.concurrent.ConcurrentLinkedQueue<java.io.File>(files);
+private void withPages(java.util.List<java.io.File> files, String workFolder) throws Exception {
+	if (findBrowser().length() == 0) return;
+	java.util.List<java.io.File> missing = new java.util.ArrayList<java.io.File>();
+	for (java.io.File f : files) if (pdfOf(f).length() == 0) missing.add(f);
+	//Many in the same HTML, because opening the browser is what takes longer. In the end, one by one, those that failed.
+	for (int size : new int[] { 12, 1 }) {
+		java.util.List<java.util.List<java.io.File>> parts = new java.util.ArrayList<java.util.List<java.io.File>>();
+		for (int i = 0; i < missing.size(); i += size) parts.add(new java.util.ArrayList<java.io.File>(missing.subList(i, Math.min(missing.size(), i + size))));
+		print(parts, files, workFolder);
+		missing.removeIf(f -> pdfOf(f).length() > 0);
+		if (missing.isEmpty() || cancelled) return;
+	}
+}
+
+private void withBrowser(java.util.List<java.io.File> files, String workFolder) throws Exception {
+	java.util.List<java.util.List<java.io.File>> parts = new java.util.ArrayList<java.util.List<java.io.File>>();
+	for (java.io.File f : files) parts.add(java.util.Arrays.asList(f));
+	print(parts, files, workFolder);
+}
+
+//Each part is printed at once. All: every file of this conversion, for the progress.
+private void print(java.util.List<java.util.List<java.io.File>> parts, final java.util.List<java.io.File> all, final String workFolder) throws Exception {
+	final java.util.concurrent.ConcurrentLinkedQueue<java.util.List<java.io.File>> queue = new java.util.concurrent.ConcurrentLinkedQueue<java.util.List<java.io.File>>(parts);
 	java.util.List<Thread> workers = new java.util.ArrayList<Thread>();
-	for (int w = 0; w < Math.min(3, files.size()); w++) {
+	for (int w = 0; w < Math.min(3, parts.size()); w++) {
 		final String profile = "--user-data-dir=" + new java.io.File(workFolder, "browser_profile_" + w).getPath();
 		Thread t = new Thread(() -> {
-			java.io.File f;
-			while (!cancelled && (f = queue.poll()) != null) {
+			java.util.List<java.io.File> part;
+			while (!cancelled && (part = queue.poll()) != null) {
+				java.io.File first = part.get(0), page = first, pdf = pdfOf(first);
+				boolean drawn = !first.getName().toLowerCase().matches(".*\\.html?");
 				try {
+					if (drawn) {
+						java.util.List<String> paths = new java.util.ArrayList<String>();
+						for (java.io.File f : part) paths.add(f.getPath());
+						page = new java.io.File(first.getPath() + ".html");
+						pdf = new java.io.File(first.getPath() + ".part");
+						pdf.delete();
+						if (maker.apply(paths, page.getPath()) == null) continue;
+					}
 					java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findBrowser(), "--headless=new", "--disable-gpu",
-						"--no-first-run", "--disable-extensions", profile, "--no-pdf-header-footer", "--print-to-pdf=" + pdfOf(f).getPath()));
+						"--no-first-run", "--disable-extensions", profile, "--no-pdf-header-footer", "--print-to-pdf=" + pdf.getPath()));
 					if (!windows()) c.add("--no-sandbox");
-					c.add(f.toPath().toUri().toString());
+					c.add(page.toPath().toUri().toString());
 					Process p = start(c);
-					if (!p.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+					if (!p.waitFor(60 + 3 * part.size(), java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
 					//On Windows the browser may finish writing just after its launcher ends
-					for (int i = 0; i < 50 && pdfOf(f).length() == 0 && !cancelled; i++) Thread.sleep(100);
+					for (int i = 0; i < 50 && !complete(pdf) && !cancelled; i++) Thread.sleep(100);
+					if (drawn && complete(pdf)) separate(pdf, part);
 				} catch (Exception e) {
 					e.printStackTrace();
+				} finally {
+					if (drawn) {
+						page.delete();
+						pdf.delete();
+					}
 				}
-				raise("pdf_progress", ready(files));
+				raise("pdf_progress", ready(all));
 			}
 		});
 		t.setDaemon(true);
@@ -238,6 +305,46 @@ private void withBrowser(final java.util.List<java.io.File> files, final String 
 		workers.add(t);
 	}
 	for (Thread t : workers) t.join();
+}
+
+private static boolean complete(java.io.File pdf) throws java.io.IOException {
+	if (pdf.length() < 100) return false;
+	java.io.RandomAccessFile f = new java.io.RandomAccessFile(pdf, "r");
+	try {
+		byte[] b = new byte[32];
+		f.seek(f.length() - b.length);
+		f.readFully(b);
+		return new String(b, "ISO-8859-1").contains("%%EOF");
+	} finally { f.close(); }
+}
+
+//One PDF for each file. The title says how many pages each one has.
+private static void separate(java.io.File pdf, java.util.List<java.io.File> files) throws Exception {
+	Pdf p = new Pdf(java.nio.file.Files.readAllBytes(pdf.toPath()));
+	java.util.regex.Matcher m = null;
+	for (String v : p.text.values()) {
+		m = java.util.regex.Pattern.compile("/Title\\s*\\((\\d+(?: \\d+)*)\\)").matcher(v);
+		if (m.find()) break;
+		m = null;
+	}
+	String[] counts = m == null ? new String[0] : m.group(1).split(" ");
+	if (counts.length != files.size()) return;
+	int from = 0;
+	for (int i = 0; i < counts.length; i++) {
+		int to = from + Integer.parseInt(counts[i]);
+		Joiner j = new Joiner();
+		j.from = from;
+		j.to = to;
+		j.add(p);
+		//Written with another name, so that a file that exists is always complete
+		java.io.File whole = pdfOf(files.get(i)), half = new java.io.File(whole.getPath() + ".half");
+		if (j.pages == to - from && j.pages > 0) {
+			j.save(half.getPath());
+			half.renameTo(whole);
+		}
+		half.delete();
+		from = to;
+	}
 }
 
 private void withOffice(java.util.List<java.io.File> files, String format) throws Exception {
@@ -271,8 +378,7 @@ public void thumbnail(final int id, final String path, final String format, fina
 }
 
 public static boolean canDraw(String format) {
-	if (format.equals("HTML")) return findBrowser().length() > 0;
-	return findLibreOffice().length() > 0 || format.equals("PPTX") && hasOffice(format);
+	return findBrowser().length() > 0 || !ownOnly && !format.equals("HTML") && findLibreOffice().length() > 0;
 }
 
 //Picture of the first page of each file. Returns null if any of them failed.
@@ -283,37 +389,28 @@ private static java.awt.image.BufferedImage[] firstPages(java.io.File[] files, S
 		png[i].delete();
 	}
 	int w = 0, h = 0;
-	if (format.equals("HTML")) {
+	boolean html = format.equals("HTML");
+	if (html || ownOnly || findLibreOffice().length() == 0) {
 		if (findBrowser().length() == 0) return null;
 		for (int i = 0; i < files.length; i++) {
-			int[] size = pageSize(new String(java.nio.file.Files.readAllBytes(files[i].toPath()), "UTF-8"));
+			java.io.File page = html ? files[i] : new java.io.File(files[i].getPath() + ".html");
+			int[] size = html ? pageSize(new String(java.nio.file.Files.readAllBytes(page.toPath()), "UTF-8")) : maker.apply(java.util.Arrays.asList(files[i].getPath()), page.getPath());
+			if (size == null) return null;
 			w = size[0] * sharp;
 			h = size[1] * sharp;
 			java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findBrowser(), "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions",
 				"--user-data-dir=" + new java.io.File(cache, "browser_profile_thumb").getPath(), "--hide-scrollbars", "--force-device-scale-factor=" + sharp,
 				"--window-size=" + Math.max(size[0], 600) + "," + Math.max(size[1], 600), "--screenshot=" + png[i].getPath()));
 			if (!windows()) c.add("--no-sandbox");
-			c.add(files[i].toPath().toUri().toString());
+			c.add(page.toPath().toUri().toString());
 			run(c, png[i]);
+			if (!html) page.delete();
 		}
-	} else if (findLibreOffice().length() > 0) {
+	} else {
 		java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList(findLibreOffice(), "-env:UserInstallation=" + new java.io.File(cache, "office_profile").toPath().toUri(),
 			"--headless", "--norestore", "--convert-to", "png", "--outdir", files[0].getParent()));
 		for (java.io.File f : files) c.add(f.getPath());
 		synchronized (OFFICE) { run(c, png[files.length - 1]); }
-	} else if (format.equals("PPTX") && hasOffice(format)) {
-		StringBuilder s = new StringBuilder("$a=New-Object -ComObject PowerPoint.Application\n");
-		for (int i = 0; i < files.length; i++) {
-			s.append("$d=$a.Presentations.Open('").append(files[i].getPath().replace("'", "''")).append("',-1,0,0); $w=1123*").append(sharp)
-				.append("; $h=[int]($w*$d.PageSetup.SlideHeight/$d.PageSetup.SlideWidth); $d.Slides.Item(1).Export('").append(png[i].getPath().replace("'", "''")).append("','PNG',$w,$h); $d.Close()\n");
-		}
-		//PowerPoint has one process for everything: it is only closed if the user has nothing open
-		s.append("if ($a.Presentations.Count -eq 0) { $a.Quit() }\n");
-		java.io.File script = new java.io.File(files[0].getParentFile(), "pages.ps1");
-		java.nio.file.Files.write(script.toPath(), ("\ufeff" + s).getBytes("UTF-8"));
-		run(java.util.Arrays.asList("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script.getPath()), png[files.length - 1]);
-	} else {
-		return null;
 	}
 	java.awt.image.BufferedImage[] r = new java.awt.image.BufferedImage[files.length];
 	for (int i = 0; i < files.length; i++) {
@@ -585,7 +682,7 @@ private static class Joiner {
 	final java.util.List<byte[]> objects = new java.util.ArrayList<byte[]>();
 	final java.util.Map<String, Integer> same = new java.util.HashMap<String, Integer>();
 	final StringBuilder kids = new StringBuilder();
-	int pages;
+	int pages, seen, from = 0, to = Integer.MAX_VALUE;
 	Pdf pdf;
 	java.util.Map<Integer, Integer> numbers;
 	java.util.ArrayDeque<Integer> pending;
@@ -613,6 +710,8 @@ private static class Joiner {
 			while (m.find()) walk(m.group(), in);
 			return;
 		}
+		if (seen < from || seen >= to) { seen++; return; }
+		seen++;
 		d.putAll(in);
 		for (String k : new String[] { "Parent", "StructParents", "Annots", "B", "Tabs" }) d.remove(k);
 		StringBuilder b = new StringBuilder("<<");

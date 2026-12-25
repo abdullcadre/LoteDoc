@@ -4,7 +4,7 @@ ModulesStructureVersion=1
 Type=Class
 Version=9.85
 @EndOfDesignText@
-'Settings section: language, theme and documents folder.
+'Settings section: language, theme, documents folder and who makes the PDF.
 Sub Class_Globals
 	Private kit As UIKit
 	Private page As B4XMainPage
@@ -50,6 +50,13 @@ Public Sub Show (Host As B4XView, Width As Int, Height As Int)
 	Dim left As Int = usable - 170dip
 	If narrow Then left = 20dip
 	c.AddView(kit.CreateButton(page, "Choose_Folder", "", Lang.T("Change folder"), Theme.IC_FOLDER, "soft", 150dip, 44dip), left, y, 150dip, 44dip)
+
+	Dim engines As List
+	engines.Initialize
+	engines.Add(Array As String("auto", Lang.T("Automatic"), Theme.IC_OK))
+	engines.Add(Array As String("own", "LoteDoc", Theme.IC_OK))
+	c = DrawCard(Host, "PDF", Lang.T("Automatic uses LibreOffice or Office when they are installed. LoteDoc needs neither."), margin, 48dip + 3 * cardHeight, usable, cardHeight, 2 * itemWidth)
+	kit.AddSegments(c, page, "Set_Engine", engines, Database.GetSetting("pdf_engine", "auto"), x, y, itemWidth, 44dip)
 	#End If
 End Sub
 

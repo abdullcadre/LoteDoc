@@ -49,7 +49,7 @@ Public Sub Start (Paths As List)
 			Finished = Finished + 1
 		Else
 			If pdf.CanConvert(format) = False Then
-				page.AskLibreOffice(Lang.T("Printing needs LibreOffice"))
+				page.AskEdge
 				Return
 			End If
 			Dim copyName As String = plain & "." & format.ToLowerCase
