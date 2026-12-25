@@ -11,10 +11,12 @@
 
 LoteDoc fills in certificates, letters, invitations, statements and badges in bulk. You choose a template, choose an Excel list, and it produces one finished document per person. It works without an internet connection; the only thing it asks the internet, when you open *About*, is whether there is a newer version.
 
-The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme.
+The name comes from the Portuguese *lote* (batch) and *documento* (document). The interface is in Portuguese or English, with a light and a dark theme. The included templates are in Portuguese.
 
-> **Project status: version 1.1.1 for Windows. The Android app is ready to be tested on phones.**
+> **Project status: version 1.1.1 for Windows and Android. The Windows app is waiting for approval in the Microsoft Store.**
 > Working now: LoteDoc reads the Excel list, lets you check and correct the data, and creates one PDF, PNG, PowerPoint, Word or HTML file per person, or a single PDF for everyone. Unfinished batches can be saved as drafts. Deleted templates and batches can be recovered. All the data can be copied to another computer. **[Download LoteDoc.exe for Windows](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.exe)** and open it. There is nothing to install: LoteDoc makes the PDF files by itself, with the Microsoft Edge that comes with Windows. LibreOffice and Microsoft Office are optional.
+>
+> **[Download LoteDoc.apk for Android](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.apk)** (Android 8 or later). See [Installing on Android](#installing-on-android).
 
 ![Home screen](docs/images/home.png)
 
@@ -28,6 +30,7 @@ The name comes from the Portuguese *lote* (batch) and *documento* (document). Th
 - [Placeholders](#placeholders)
 - [Preparing the Excel file](#preparing-the-excel-file)
 - [Platforms](#platforms)
+- [Installing on Android](#installing-on-android)
 - [Colours](#colours)
 - [Technology](#technology)
 - [Repository structure](#repository-structure)
@@ -66,7 +69,7 @@ You can move freely between the steps that are already filled in.
 
 ### In the app now
 
-The home screen is shown at the top of this page. Text may look slightly different on your computer, because the app uses the system font.
+The home screen is shown at the top of this page. The pictures show the Windows app in English. Text may look slightly different on your computer, because the app uses the system font.
 
 **Template library.** Show templates as cards or as a list, search them, and filter by favourites, your own or format. Imported templates get a thumbnail of their first page. The menu on each one lets you use, edit, open, duplicate or delete it.
 
@@ -214,21 +217,29 @@ Titles may have capitals, spaces and accents: *Carga Horária* matches `{{carga_
 
 ## Platforms
 
-Windows is the main version. The Android app shares most of its code and makes the documents on the phone itself, also without internet. It has not been published yet.
+Windows is the main version. The Android app shares most of its code and makes the documents on the phone itself, also without internet.
 
 | | Windows (EXE) | Android (APK) |
 |---|:---:|:---:|
-| Fill in PPTX, DOCX and HTML | Working | In testing |
-| Edit the participant list | Working | In testing |
-| PDF and PNG, offline | Working | In testing |
-| Print, and delivery list | Working | In testing |
-| Share, and save in Downloads | Not needed: the files are in a folder | In testing |
-| Drafts, history, recycle bin and PIN | Working | In testing |
+| Fill in PPTX, DOCX and HTML | Working | Working |
+| Edit the participant list | Working | Working |
+| PDF and PNG, offline | Working | Working |
+| Print, and delivery list | Working | Working |
+| Share, and save in Downloads | Not needed: the files are in a folder | Working |
+| Drafts, history, recycle bin and PIN | Working | Working |
 | Edit the texts of a template | On the page | In a list |
 | Copy of the data | Working | Not available |
 | Check for updates | Working | Not available |
 
 The Android app needs Android 8 or later. Saving in *Downloads* needs Android 10; on Android 8 and 9, use *Share*.
+
+## Installing on Android
+
+1. On the phone, download [`LoteDoc.apk`](https://github.com/abdullcadre/LoteDoc/releases/latest/download/LoteDoc.apk) and open it.
+2. Android asks for permission to install apps from the browser, because LoteDoc is not on Google Play yet. Allow it and choose *Install*.
+3. To update, download the new `LoteDoc.apk` and install it over the old one. The batches and templates stay.
+
+The app asks for no permissions, not even the internet: it only reads the files that you choose. Uninstalling it deletes the templates, drafts and history kept in the app, so first share or save in *Downloads* the documents that you need. On the phone, *About* does not check for new versions; see the [releases page](https://github.com/abdullcadre/LoteDoc/releases).
 
 ## Colours
 
@@ -343,9 +354,15 @@ The release builds are made as follows:
 1. Change `APP_VERSION` in `Theme.bas`, for example to `1.0.0`, then commit and push.
 2. Build the package. The same script then creates two files in a folder with the number of the version, such as `LoteDoc/B4J/Objects/1.0.0`, without your own data: `LoteDoc.exe`, the whole program in one file, and `LoteDoc-1.0.0-windows.zip`, the same program as a folder.
 3. On GitHub, open *Releases > Draft a new release*. Create the tag `v1.0.0`, with the same number as `APP_VERSION`.
-4. Attach `LoteDoc.exe` and the ZIP, wait for both to finish uploading, leave *Set as a pre-release* unticked and publish.
+4. Attach `LoteDoc.exe`, the ZIP and the Android app, `LoteDoc/B4A/Objects/LoteDoc.apk`, wait for all of them to finish uploading, leave *Set as a pre-release* unticked and publish.
 
-GitHub always adds *Source code* by itself; the program is only there if you attach it. Keep the name `LoteDoc.exe`, because the download link at the top of this page uses it.
+GitHub always adds *Source code* by itself; the program is only there if you attach it. Keep the names `LoteDoc.exe` and `LoteDoc.apk`, because the download links at the top of this page use them. Every release needs both files, or the link of the missing one stops working.
+
+The same can be done in the terminal, in the folder of the repository, with the [GitHub CLI](https://cli.github.com):
+
+```powershell
+gh release create v1.0.0 "LoteDoc\B4J\Objects\1.0.0\LoteDoc.exe" "LoteDoc\B4A\Objects\LoteDoc.apk" --title "LoteDoc 1.0.0" --generate-notes
+```
 
 The first time it opens, `LoteDoc.exe` puts the program in a folder called `LoteDoc Portable` beside itself. The batches and templates stay there, so move or copy the two together. To update, use *About > Update*, which downloads the new `LoteDoc.exe`, closes LoteDoc, replaces the program and opens it again. It is also possible to open the new file in the same place by hand.
 
@@ -363,7 +380,9 @@ The first time, it downloads the packaging tools of Microsoft. It creates `LoteD
 
 The Store version is the same program with a small file, `store.txt`, that changes three things: the data goes to the folder that Windows gives to the app, the documents go to `Documents\LoteDoc`, and the Store updates LoteDoc instead of the *Update* button. Uninstalling it deletes the data but not the documents, so save a copy in *Settings* first.
 
-**Android (APK).** Open `LoteDoc/B4A/LoteDoc.b4a` in B4A, select *Release* and compile with the project's signing key. Use *Release* also for tests, because the part that shares files with other apps may not work in *Debug*. It needs the `SQL` and `JavaObject` libraries, which come with B4A.
+**Android (APK).** Open `LoteDoc/B4A/LoteDoc.b4a` in B4A, select *Release* and compile with the project's signing key. Use *Release* also for tests, because the part that shares files with other apps may not work in *Debug*. It needs the `SQL` and `JavaObject` libraries, which come with B4A. The result is `LoteDoc/B4A/Objects/LoteDoc.apk`.
+
+Before each new version, change `VersionName` and increase `VersionCode` in the project, and always use the same signing key: Android refuses an update signed with another one.
 
 **Google Play (AAB).** Google Play requires new apps to be uploaded as an Android App Bundle, so the store version is built as an AAB with the same signing key.
 
@@ -394,9 +413,9 @@ Keep the signing key and its password backed up outside this repository. `.gitig
 - [x] PIN and copy of the data (1.0.0)
 - [x] Portable Windows EXE (0.9.2)
 - [x] Android app: documents made on the phone, sharing and printing (1.1.0)
-- [ ] Android APK tested on phones and published
+- [x] Android APK tested on a phone and published on GitHub (1.1.1)
 - [x] Package for the Microsoft Store (1.1.1)
-- [ ] Microsoft Store release
+- [ ] Microsoft Store release (sent for certification)
 - [ ] Google Play release
 
 ## Privacy
