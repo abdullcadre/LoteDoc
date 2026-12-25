@@ -56,6 +56,23 @@ try {
     $manifest = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'store\AppxManifest.xml')).Replace('Version="0.0.0.0"', "Version=`"$version.0`"")
     [IO.File]::WriteAllText((Join-Path $app 'AppxManifest.xml'), $manifest)
 
+    # The Store signs every program of the package, and refuses it (0x800700C1) if one has remains of an old signature.
+    # A good signature is the last thing in the file; any other is taken away
+    foreach ($file in Get-ChildItem $app -Recurse -File -Include *.exe, *.dll) {
+        $bytes = [IO.File]::ReadAllBytes($file.FullName)
+        if ($bytes.Length -lt 512 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "$($file.Name) is not a program of Windows" }
+        $at = [BitConverter]::ToInt32($bytes, 0x3C) + 24
+        if ([BitConverter]::ToUInt16($bytes, $at) -eq 0x20B) { $at += 144 } else { $at += 128 }
+        $start = [BitConverter]::ToInt32($bytes, $at)
+        $size = [BitConverter]::ToInt32($bytes, $at + 4)
+        if ($start -eq 0 -and $size -eq 0) { continue }
+        if ($size -gt 8 -and $start -gt $at -and $start % 8 -eq 0 -and $start + $size -eq $bytes.Length -and [BitConverter]::ToInt32($bytes, $start) -le $size) { continue }
+        [Array]::Clear($bytes, $at, 8)
+        $file.IsReadOnly = $false
+        [IO.File]::WriteAllBytes($file.FullName, $bytes)
+        Write-Output "Remains of an old signature taken from $($file.Name)"
+    }
+
     # Index of the icons in every size. Made from a folder with only Assets, so that the names start with Assets, as in the manifest
     & (Join-Path $kit 'makepri.exe') new /pr $icons /cf (Join-Path $PSScriptRoot 'store\priconfig.xml') /mn (Join-Path $app 'AppxManifest.xml') /of (Join-Path $app 'resources.pri') /o | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'the index of the icons was not made' }

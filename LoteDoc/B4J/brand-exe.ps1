@@ -103,6 +103,18 @@ public static class ExeBrand {
 '@
 
     Set-ItemProperty $exe -Name IsReadOnly -Value $false
+    # javaw.exe is signed, and the changes below break that signature. What is left of it makes the Microsoft Store refuse the package
+    $bytes = [IO.File]::ReadAllBytes($exe)
+    $at = [BitConverter]::ToInt32($bytes, 0x3C) + 24
+    if ([BitConverter]::ToUInt16($bytes, $at) -eq 0x20B) { $at += 144 } else { $at += 128 }
+    $start = [BitConverter]::ToInt32($bytes, $at)
+    $size = [BitConverter]::ToInt32($bytes, $at + 4)
+    if ($start -gt 0) {
+        [Array]::Clear($bytes, $at, 8)
+        # The signature is at the end of the file
+        if ($start + $size -eq $bytes.Length) { [Array]::Resize([ref]$bytes, $start) }
+        [IO.File]::WriteAllBytes($exe, $bytes)
+    }
     [ExeBrand]::Apply($exe, $ico, 2000, 'LoteDoc', $version, 'Abdul Cadre Hassamo')
 
     # Windows keeps old icons in a cache: ask it to read them again
