@@ -323,6 +323,7 @@ LoteDoc/
 │   ├── B4A/LoteDoc.b4a       Android project
 │   ├── B4A/PdfTools.bas      Android only: PDF and PNG with the WebView
 │   ├── B4A/PhoneTools.bas    Android only: choose, open, share, save and print files
+│   ├── B4A/capture-store.ps1 Takes the phone screenshots for Google Play
 │   ├── B4A/Files/            Android files, including the fonts
 │   ├── B4i/                  Created by the B4XPages template, not used
 │   └── Shared Files/         Images shared by both apps
@@ -330,11 +331,13 @@ LoteDoc/
 │   ├── lotedoc.svg           App icon source
 │   ├── windows/              ICO and PNG for the desktop app
 │   ├── android/res/          Launcher icons, including adaptive and themed
-│   ├── play-store/           Store icon and feature graphic
+│   ├── play-store/           Store icon, feature graphic and phone screenshots
 │   ├── microsoft-store/      Store logo, poster and screenshots
 │   └── ui/                   Interface icons
 ├── Modelos/                  Included templates and the sample spreadsheet
-└── docs/images/              Images used in this README
+└── docs/
+    ├── google-play.md        Texts and answers for the Google Play listing
+    └── images/               Images used in this README
 ```
 
 ![App icon and interface icons](docs/images/icons.png)
@@ -384,7 +387,7 @@ The Store version is the same program with a small file, `store.txt`, that chang
 
 Before each new version, change `VersionName` and increase `VersionCode` in the project, and always use the same signing key: Android refuses an update signed with another one.
 
-**Google Play (AAB).** Google Play requires new apps to be uploaded as an Android App Bundle, so the store version is built as an AAB with the same signing key.
+**Google Play (AAB).** Google Play requires new apps to be uploaded as an Android App Bundle, so the store version is built as an AAB with the same signing key, with *Project > Build App Bundle*. The texts, images and answers for the store are in [`google-play.md`](docs/google-play.md).
 
 Keep the signing key and its password backed up outside this repository. `.gitignore` already excludes key files.
 

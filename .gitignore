@@ -20,3 +20,6 @@
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Original phone screenshots, before they are framed for the store
+**/phone-raw/
